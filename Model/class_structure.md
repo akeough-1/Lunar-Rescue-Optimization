@@ -2,16 +2,16 @@
 
 ## Key
 
-### Independent class
-**S** static attribute
+### Independent class (context)
+**S** static attribute - type
 
-**I** input attribute
+**I** input attribute - type
 
-**->** derived attribute
+**->** derived attribute - type
 
-**f** function
+**f** function (inputs) -> return
 
-**sf** static function
+**sf** static function (inputs) -> return
 
 ## Structure
 
@@ -26,7 +26,7 @@
 
 **->** radius (m) - float
     
-**->** gravitational parameter mu - float
+**->** gravitational parameter mu (units) - float
 
 **->** sphere of influence (m) - float
 
@@ -86,3 +86,7 @@
 **I** target - Vehicle
 
 **->** time elapsed (s, starts at 0) - int
+
+**->** current distance to target (m) - float
+
+**f** burn (time (s) - float, direction x - float, direction y - float, direction z - float, magnitude (m) - float) -> propogates sim
