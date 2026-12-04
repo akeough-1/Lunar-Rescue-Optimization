@@ -6,7 +6,6 @@ class Bounds:
         self.min = min
         self.max = max
 
-
 def cart_vector_norm(vector : np.ndarray) -> float:
     if np.shape(vector) != (1,3):
         raise ValueError("Incorrect shape of cartesian vector")
@@ -14,7 +13,6 @@ def cart_vector_norm(vector : np.ndarray) -> float:
     norm = float(np.sqrt(vector[0]**2 + vector[1]**2 + vector[2]**2))
 
     return norm
-            
 
 class Space_Object:
     # check all of these values from the textbook
@@ -47,6 +45,7 @@ class Kepl_Params(Enum):
     theta : float
     argp : float
     incl : float
+    ecc : float
     raan : float
 
 class Orbit:
@@ -56,9 +55,95 @@ class Orbit:
     INCL_BOUNDS = Bounds(0, 90)
     RAAN_BOUNDS = Bounds(0, 360)
 
-    @staticmethod
-    def true2mean(theta : float) -> float:
-        pass
+    def true2mean(self, theta : float) -> float:
+        """Converts the true anomaly (theta, deg) of an orbit to the mean anolmaly (M, rad). Returns mean anomaly"""
+
+        theta_rad = np.deg2rad(theta)
+        ecc = self.kepl_params.ecc
+
+        if ecc == 0:    # circle
+            E = theta_rad
+
+        elif ecc < 1:   # ellipse
+            E = 2*np.atan(np.sqrt((1-ecc)/(1+ecc)) * np.tan(theta_rad/2))
+
+        elif ecc == 1:  # parabola
+            E = np.tan(theta_rad/2)
+
+        else:           # hyperbola
+            E = np.real(2*np.atanh(np.sqrt((ecc-1)/(1+ecc)) * np.tan(theta_rad/2)))
+
+        # correct for negative radians
+        if E < 0:
+            E = E + 2*np.pi
+
+        if ecc < 1:     # circle
+            M = E - ecc*np.sin(E)
+
+        elif ecc == 1:  # parabola
+            M = (E + E**3/3)/2
+
+        else:           # hyperbola
+            M = np.real(ecc*np.sinh(E) - E)
+
+        if M < 0:
+            M += 2*np.pi
+
+        return M
+
+    def mean2true(self, M : float) -> float:
+        """converts the mean anomaly (M, rad) to true anomaly (theta, deg). Returns true anomaly"""
+
+        ecc = self.kepl_params.ecc
+
+        if ecc < 1: # circle
+            if M < np.pi:
+                E0 = M + ecc/2
+            else:
+                E0 = M - ecc/2
+
+            E1 = E0 + 1
+
+            E_res = E0
+            while abs(E1 - E_res) > 1e-4:
+                E_res = E0
+                E1 = E0 - (E0 - ecc*np.sin(E0) - M)/(1 - ecc*np.cos(E0))
+                E0 = E1
+
+            E = E1
+
+        elif ecc == 1: # parabola
+            z = (3*M + np.sqrt(1 + (3*M)**2))**(1/3)
+            E = z - 1/z
+
+        else: # hyperbola
+            E0 = M
+            E1 = E0 + 1
+
+            E_res = E0
+            while abs(E1 - E_res) > 1e-4:
+                E_res = E0
+                E1 = E0 - (ecc*np.sinh(E0) - E0 - M)/(ecc*np.cosh(E0) - 1)
+                E0 = E1
+
+            E = E1
+
+        if ecc == 0:
+            theta_rad = E
+
+        elif ecc < 1:
+            theta_rad = 2*np.atan(np.sqrt((1+ecc)/(1-ecc)) * np.tan(E/2))
+
+        elif ecc == 1:
+            theta_rad = 2*np.atan(E)
+
+        else:
+            theta_rad = 2*np.atan(np.sqrt((1+ecc)/(ecc-1)) * np.tanh(E/2))
+
+        if theta_rad < 0:
+            theta_rad += 2*np.pi
+
+        return np.rad2deg(theta_rad)
 
     def _kep2cart(self) -> np.ndarray:
         pass
