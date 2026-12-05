@@ -38,10 +38,3 @@ Design Variables:
 
 Baseline: first burn sequence that fulfills all constraints
 - it may be too difficult to auto-generate a baseline that fulfills time or fuel constraint
-
-## Needed Research
-Need a way to generate an interception orbit for the baseline. There's probably some paper from the 60's about this.
-
-Cite the textbook for the Astro I course, that's techinally a source for your notes
-
-See if anyone has done anything similar using OpenMDAO, even just the documentation
