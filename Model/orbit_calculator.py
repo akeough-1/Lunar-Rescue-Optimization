@@ -1,7 +1,9 @@
 import numpy as np
 from dataclasses import dataclass
+from random import randint
+import matplotlib.pyplot as plt
 
-from helper_functions import Bounds
+from helper_functions import Bounds, BoundsInt, simplifiy_position_theta
 
 @dataclass
 class Kepl_Params:
@@ -13,11 +15,16 @@ class Kepl_Params:
     argp : float    # percienter anomaly
 
 class Orbit:
-    NUM_POINTS = 1e2
-    THETA_BOUNDS = Bounds(0, 360)
-    RAAN_BOUNDS = Bounds(0, 360)
-    INCL_BOUNDS = Bounds(0, 90)
-    ARGP_BOUNDS = Bounds(0, 360)
+    NUM_POINTS = int(1e2)
+    ECC_BOUNDS = BoundsInt(1, 10)
+    THETA_BOUNDS = BoundsInt(0, 360)
+    RAAN_BOUNDS = BoundsInt(0, 360)
+    INCL_BOUNDS = BoundsInt(0, 90)
+    ARGP_BOUNDS = BoundsInt(0, 360)
+
+    TRACE_PERCENT = 0.2
+    GRID_SCALE_FACTOR = 0.5
+    GRID_DENSITY = 10
 
     def true2mean(self, theta : float) -> float:
         """Converts the true anomaly (theta, deg) of an orbit to the mean anolmaly (M, rad). Returns mean anomaly"""
@@ -109,13 +116,64 @@ class Orbit:
 
         return np.rad2deg(theta_rad)
 
-    def _kep2cart(self) -> np.ndarray:
+    def position2time(self, theta1 : float, theta2 : float) -> float:
+        m1 = self.true2mean(theta1)
+        m2 = self.true2mean(theta2)
+
+        if m1 > m2:
+            dm = 2*np.pi - (m1 - m2);
+            transit_time = np.sqrt(abs(self.kepl_params.a)**3 / self.central_body.mu) * dm
+
+        elif m1 < m2:
+            dm = m2 - m1
+            transit_time = np.sqrt(abs(self.kepl_params.a)**3 / self.central_body.mu) * dm
+
+        else:
+            transit_time = np.sqrt(abs(self.kepl_params.a)**3 * 4*np.pi**2 / self.central_body.mu)
+
+        return transit_time
+
+    def time2position(self, theta1 : float, transit_time : float) -> float:
+        m1 = self.true2mean(theta1)
+        dm = transit_time * np.sqrt(self.central_body.mu / self.kepl_params.a**3)
+
+        m2 = m1 + dm
+        theta2 = self.mean2true(m2)
+
+        return theta2
+
+    def _gen_random(self) -> Kepl_Params:
+        # placeholder values to force loop entry
+        ecc = 0.0
+        a_range = BoundsInt(min = 0, max = 0)
+
+        while a_range.max <= a_range.min or ecc < self.ECC_BOUNDS.min:
+            ecc = randint(self.ECC_BOUNDS.min, self.ECC_BOUNDS.max)/10.0
+
+            a_range.max = int(self.central_body.altitude_bounds.min/(1 - ecc))
+            a_range.min = int(self.central_body.altitude_bounds.max/(1 - ecc))
+
+        a = randint(a_range.min, a_range.max)
+
+        theta = randint(self.THETA_BOUNDS.min, self.THETA_BOUNDS.max)
+        argp = randint(self.ARGP_BOUNDS.min, self.ARGP_BOUNDS.max)
+        incl = randint(self.INCL_BOUNDS.min, self.INCL_BOUNDS.max)
+        raan = randint(self.RAAN_BOUNDS.min, self.RAAN_BOUNDS.max)
+
+        return Kepl_Params(a, ecc, theta, raan, incl, argp)
+
+    def _kep2cart(self, theta_override : float|None = None) -> np.ndarray:
         a = self.kepl_params.a
         ecc = self.kepl_params.ecc
         incl = np.deg2rad(self.kepl_params.incl)
         raan = np.deg2rad(self.kepl_params.raan)
         argp = np.deg2rad(self.kepl_params.argp)
-        theta = np.deg2rad(self.kepl_params.theta)
+
+        if theta_override is None:
+            theta = np.deg2rad(self.kepl_params.theta)
+
+        else:
+            theta = np.deg2rad(theta_override)
 
         mu = self.central_body.mu
 
@@ -132,7 +190,7 @@ class Orbit:
         v_k = 0.0
 
         kep_pos = np.array([[r_e, r_p, r_k]]).T
-        kep_vel = np.array([[v_e, v_p, r_k]]).T
+        kep_vel = np.array([[v_e, v_p, v_k]]).T
 
         rotation_matrix = np.array([[np.cos(argp)*np.cos(raan)-np.sin(argp)*np.cos(incl)*np.sin(raan) , -np.sin(argp)*np.cos(raan)-np.cos(argp)*np.cos(incl)*np.sin(raan) ,  np.sin(incl)*np.sin(raan)], 
         [np.cos(argp)*np.sin(raan)+np.sin(argp)*np.cos(incl)*np.cos(raan) , -np.sin(argp)*np.sin(raan)+np.cos(argp)*np.cos(incl)*np.cos(raan) , -np.sin(incl)*np.cos(raan)],
@@ -145,6 +203,44 @@ class Orbit:
 
         return cart_vec
 
+    def generate_orbit(self, 
+                       override_theta_bounds : Bounds|None = None,
+                       override_initial_state : np.ndarray|None = None,
+                       override_num_points : int|None = None
+                       ):
+
+        # verify that final theta is simplified
+        if override_theta_bounds is None:
+            self.position_bounds = simplifiy_position_theta(self.position_bounds)
+        else:
+            self.position_bounds = simplifiy_position_theta(override_theta_bounds)
+
+        # then unsimplify it lmao
+        if self.position_bounds.max < self.position_bounds.min:
+            self.position_bounds.max += 360
+
+        if override_num_points is None:
+            num_points = self.NUM_POINTS
+        else:
+            num_points = override_num_points
+
+        state_matrix = np.zeros([num_points, 6])
+
+        if override_initial_state is None:
+            state_matrix[0,:] = self.current_state
+        else:
+            state_matrix[0,:] = override_initial_state
+
+        theta = np.linspace(self.position_bounds.min, self.position_bounds.max, num_points)
+
+
+        for i in range(1, num_points):
+            state_matrix[i,:] = self._kep2cart(theta_override=theta[i])
+
+        self.state_matrix = state_matrix
+
+        self.position_bounds = simplifiy_position_theta(self.position_bounds)
+
     def __init__(self,
                  central_body : Grav_Body,
                  kepl_params : Kepl_Params|None = None,
@@ -153,28 +249,58 @@ class Orbit:
         self.central_body = central_body
 
         if kepl_params is None:
-            self.kepl_params = self._generate_orbit()
+            self.kepl_params = self._gen_random()
         else:
             self.kepl_params = kepl_params
 
-        self.coordinates = self._kep2cart()
+        theta_bounds = Bounds(self.kepl_params.theta, self.kepl_params.theta+360.0)
+        self.position_bounds = simplifiy_position_theta(theta_bounds)
 
-    def position2time(self,
-                      theta1 : float,
-                      theta2 : float,
-                      ) -> float:
-        
-        pass
+        self.current_state = self._kep2cart()
+        self.generate_orbit(override_num_points=360)
 
-    def time2position(self,
-                      theta1 : float,
-                      transit_time : float,
-                      ) -> float:
+    def plot(self, fig_num : int):
+        total_len = len(self.state_matrix)
+        trace_len = int(total_len*self.TRACE_PERCENT)
+        trace_index = total_len - trace_len
 
-        pass
+        x = self.state_matrix[:,0]
+        y = self.state_matrix[:,1]
+        z = self.state_matrix[:,2]
 
-    def plot_orbit(self):
-        pass
+        fig = plt.figure(fig_num)
+        ax = fig.add_subplot(projection="3d")
+
+        # plot final location
+        ax.scatter(x[-1], y[-1], z[-1], color="#000000", s=10)
+
+        # plot 1 index past trace index so no gap
+        ax.plot(x[:trace_index+1], y[:trace_index+1], z[:trace_index+1], color="#4DBEEE")
+
+        # plot trace
+        ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
+
+        # plot a little reference surface on the xy plane (got most of this from AI and it's actually really nice)
+        x_limit = Bounds(min = min(x) - abs(min(x)*self.GRID_SCALE_FACTOR), max = max(x) + abs(max(x)*self.GRID_SCALE_FACTOR))
+        y_limit = Bounds(min = min(y) - abs(min(y)*self.GRID_SCALE_FACTOR), max = max(y) + abs(max(y)*self.GRID_SCALE_FACTOR))
+
+        grid_x = np.linspace(x_limit.min, x_limit.max, self.GRID_DENSITY)
+        grid_y = np.linspace(y_limit.min, y_limit.max, self.GRID_DENSITY)
+        gx, gy = np.meshgrid(grid_x, grid_y)
+        gz = np.full_like(gx, 0)
+
+        ax.plot_surface(gx, gy, gz,
+                        color="steelblue",
+                        alpha=0.15,
+                        edgecolor="gray",
+                        linewidth=0.5,
+                        zorder=0)
+
+        ax.set_aspect("equal")
+        ax.set_axis_off()
+        fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+
+        plt.show()
 
     def __repr__(self):
         out = ""
@@ -186,8 +312,8 @@ class Grav_Body(Orbit):
     GRAV_CONST = 6.6743e-11
     MASS_SUN = 1.989e30
 
-    EARTH_KEPL = Kepl_Params(149.6e6, 0.0167, 0.0, 0.0, 23.45, 0.0)
-    MOON_KEPL = Kepl_Params(384.4e3, 0.0549, 0.0, 0.0, 6.68, 0.0)
+    EARTH_KEPL = Kepl_Params(149.6e9, 0.0167, 0.0, 0.0, 23.45, 0.0)
+    MOON_KEPL = Kepl_Params(384.4e6, 0.0549, 0.0, 0.0, 6.68, 0.0)
 
     def __init__(self,
                  mass_kg : float,
@@ -231,4 +357,10 @@ Moon = Grav_Body(mass_kg = 73.48e21,
                 )
 
 if __name__ == "__main__":
-    print(Moon)
+    """vel = Moon.state_matrix[:,3:6].copy()
+    for row in range(0,len(vel)):
+        for col in (0,1,2):
+            vel[row,col] = round(vel[row,col],4)
+        print(vel[row,:])"""
+
+    Moon.plot(0)

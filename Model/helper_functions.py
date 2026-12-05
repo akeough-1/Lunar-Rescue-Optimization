@@ -6,6 +6,19 @@ class Bounds:
     min : float
     max : float
 
+@dataclass
+class BoundsInt:
+    min : int
+    max : int
+
+def simplifiy_position_theta(theta_bounds : Bounds) -> Bounds:
+    while theta_bounds.max > 360.0:
+        theta_bounds.max -= 360.0
+
+    while theta_bounds.max < 0.0:
+        theta_bounds.max += 360.0
+
+    return Bounds(theta_bounds.min, theta_bounds.max)
 
 def cart_vector_norm(vector : np.ndarray) -> float:
     if np.shape(vector) != (1,3):

@@ -16,10 +16,15 @@ class Vehicle:
         self.cons_rate = fuel_cons_rate_kg_kN #idk if this is feasible
         self.orbit = orbit
 
-        self.location : np.ndarray = orbit.coordinates[0,:]
-
     def burn(self,
              magnitude_m_s : float,
              direction : tuple[float],
              ):
         pass
+
+if __name__ == "__main__":
+    from orbit_calculator import Earth, Kepl_Params
+
+    untitled_spacecraft = Vehicle(10, 2, 20, 1, Orbit(Earth, Kepl_Params(1000, 0.6, 0.0, 0.0, 0.0, 0.0)))
+
+    untitled_spacecraft.orbit.plot(0)
