@@ -2,6 +2,7 @@ import numpy as np
 from dataclasses import dataclass
 from random import randint
 import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d import Axes3D
 
 from helper_functions import Bounds, BoundsInt, simplifiy_position_theta
 
@@ -296,6 +297,8 @@ class Orbit:
                         linewidth=0.5,
                         zorder=0)
 
+        self.central_body.plot_body(ax)
+
         ax.set_aspect("equal")
         ax.set_axis_off()
         fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
@@ -315,11 +318,15 @@ class Grav_Body(Orbit):
     EARTH_KEPL = Kepl_Params(149.6e9, 0.0167, 0.0, 0.0, 23.45, 0.0)
     MOON_KEPL = Kepl_Params(384.4e6, 0.0549, 0.0, 0.0, 6.68, 0.0)
 
+    EARTH_COLOR = "#2B39F6"
+    MOON_COLOR = "#B8B8B8"
+
     def __init__(self,
                  mass_kg : float,
                  radius_km : float,
                  kepl_params : Kepl_Params,
                  soi_radius_km : float,
+                 color : str,
                  central_body : Grav_Body|None = None,
                  atmosphere_alt_km : float|None = None,
                  ):
@@ -342,9 +349,25 @@ class Grav_Body(Orbit):
 
         self.altitude_bounds = Bounds(min, max)
 
+        self.color = color
+
+    def plot_body(self, axis : Axes3D):
+        """pass the return of this function directly into ax.plot_surface"""
+
+        # also got this from AI
+        u = np.linspace(0, 2*np.pi, 50)
+        v = np.linspace(0, np.pi, 50)
+
+        x = self.rad * np.outer(np.cos(u), np.sin(v))
+        y = self.rad * np.outer(np.sin(u), np.sin(v))
+        z = self.rad * np.outer(np.ones_like(u), np.cos(v))
+
+        axis.plot_surface(x, y, z, color=self.color, edgecolor="none")
+
 Earth = Grav_Body(mass_kg = 5.974e24,
                   radius_km = 6378.0,
                   kepl_params = Grav_Body.EARTH_KEPL,
+                  color = Grav_Body.EARTH_COLOR,
                   soi_radius_km = 925000,
                   atmosphere_alt_km = 100,
                  )
@@ -352,6 +375,7 @@ Earth = Grav_Body(mass_kg = 5.974e24,
 Moon = Grav_Body(mass_kg = 73.48e21,
                  radius_km = 1737.0,
                  kepl_params = Grav_Body.MOON_KEPL,
+                 color = Grav_Body.MOON_COLOR,
                  soi_radius_km = 66200,
                  central_body = Earth,
                 )
