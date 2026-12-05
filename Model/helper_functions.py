@@ -1,9 +1,10 @@
 import numpy as np
+from dataclasses import dataclass
 
+@dataclass
 class Bounds:
-    def __init__(self, min : float, max : float):
-        self.min = min
-        self.max = max
+    min : float
+    max : float
 
 
 def cart_vector_norm(vector : np.ndarray) -> float:

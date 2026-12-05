@@ -176,6 +176,12 @@ class Orbit:
     def plot_orbit(self):
         pass
 
+    def __repr__(self):
+        out = ""
+        for atr in self.__dict__:
+            out += f"{atr} = {getattr(self,atr)}\n"
+        return out
+
 class Grav_Body(Orbit):
     GRAV_CONST = 6.6743e-11
     MASS_SUN = 1.989e30
@@ -187,6 +193,7 @@ class Grav_Body(Orbit):
                  mass_kg : float,
                  radius_km : float,
                  kepl_params : Kepl_Params,
+                 soi_radius_km : float,
                  central_body : Grav_Body|None = None,
                  atmosphere_alt_km : float|None = None,
                  ):
@@ -199,12 +206,7 @@ class Grav_Body(Orbit):
 
         self.mu = self.mass * self.GRAV_CONST
 
-        if central_body is None:
-            central_mass = self.MASS_SUN
-        else:
-            central_mass = central_body.mass
-
-        self.soi = kepl_params.a*(self.mass/central_mass)**0.2
+        self.soi = soi_radius_km*1000
 
         if atmosphere_alt_km is None:
             min = self.rad
@@ -217,13 +219,16 @@ class Grav_Body(Orbit):
 Earth = Grav_Body(mass_kg = 5.974e24,
                   radius_km = 6378.0,
                   kepl_params = Grav_Body.EARTH_KEPL,
+                  soi_radius_km = 925000,
                   atmosphere_alt_km = 100,
                  )
 
 Moon = Grav_Body(mass_kg = 73.48e21,
                  radius_km = 1737.0,
                  kepl_params = Grav_Body.MOON_KEPL,
+                 soi_radius_km = 66200,
+                 central_body = Earth,
                 )
 
 if __name__ == "__main__":
-    pass
+    print(Moon)
