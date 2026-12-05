@@ -1,21 +1,24 @@
 import numpy as np
-from enum import Enum
+from dataclasses import dataclass
 
 from helper_functions import Bounds
 from gravitational_bodies import Grav_Body
 
-class Kepl_Params(Enum):
-    theta : float
-    argp : float
-    incl : float
-    raan : float
+@dataclass
+class Kepl_Params:
+    a : float       # semi-major axis
+    ecc : float     # eccentricity
+    theta : float   # true anomaly
+    raan : float    # right ascension of the ascending node
+    incl : float    # inclination
+    argp : float    # percienter anomaly
 
 class Orbit:
-    NUM_POINTS = 1e3
+    NUM_POINTS = 1e2
     THETA_BOUNDS = Bounds(0, 360)
-    ARGP_BOUNDS = Bounds(0, 360)
-    INCL_BOUNDS = Bounds(0, 90)
     RAAN_BOUNDS = Bounds(0, 360)
+    INCL_BOUNDS = Bounds(0, 90)
+    ARGP_BOUNDS = Bounds(0, 360)
 
     @staticmethod
     def true2mean(theta : float) -> float:
