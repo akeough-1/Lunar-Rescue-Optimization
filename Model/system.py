@@ -1,8 +1,7 @@
 import numpy as np
 
 from helper_functions import Bounds, cart_vector_norm
-from gravitational_bodies import Grav_Body
-from orbit_calculator import Orbit
+from orbit_calculator import Orbit, Grav_Body
 from vehicle_handler import Vehicle
 
 class System:
