@@ -21,7 +21,7 @@ def simplifiy_position_theta(theta_bounds : Bounds) -> Bounds:
     return Bounds(theta_bounds.min, theta_bounds.max)
 
 def cart_vector_norm(vector : np.ndarray) -> float:
-    if np.shape(vector) != (1,3):
+    if np.shape(vector) != (3,):
         raise ValueError("Incorrect shape of cartesian vector")
 
     norm = float(np.sqrt(vector[0]**2 + vector[1]**2 + vector[2]**2))

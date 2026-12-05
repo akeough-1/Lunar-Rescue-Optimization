@@ -4,7 +4,7 @@ from random import randint
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
 
-from helper_functions import Bounds, BoundsInt, simplifiy_position_theta
+from helper_functions import Bounds, BoundsInt, simplifiy_position_theta, cart_vector_norm
 
 @dataclass
 class Kepl_Params:
@@ -258,7 +258,19 @@ class Orbit:
         self.position_bounds = simplifiy_position_theta(theta_bounds)
 
         self.current_state = self._kep2cart()
+        self.state_matrix = self.current_state # technically useless
         self.generate_orbit(override_num_points=360)
+
+        self.verify_orbit()
+
+    def verify_orbit(self):
+        path = self.state_matrix[:,:3]
+        for row in path:
+            if cart_vector_norm(row) < self.central_body.altitude_bounds.min:
+                raise ValueError("Warning, orbit too low!")
+
+            if cart_vector_norm(row) > self.central_body.altitude_bounds.max:
+                raise ValueError("Warning, orbit escapes SOI!")
 
     def plot(self, fig_num : int):
         total_len = len(self.state_matrix)
