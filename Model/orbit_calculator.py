@@ -224,6 +224,7 @@ class Orbit:
             num_points = self.NUM_POINTS
         else:
             num_points = override_num_points
+            self.theta_indicies = np.linspace(self.position_bounds.min, self.position_bounds.max, num_points)
 
         state_matrix = np.zeros([num_points, 6])
 
@@ -232,11 +233,8 @@ class Orbit:
         else:
             state_matrix[0,:] = override_initial_state
 
-        theta = np.linspace(self.position_bounds.min, self.position_bounds.max, num_points)
-
-
         for i in range(1, num_points):
-            state_matrix[i,:] = self._kep2cart(theta_override=theta[i])
+            state_matrix[i,:] = self._kep2cart(theta_override=self.theta_indicies[i])
 
         self.state_matrix = state_matrix
 
@@ -256,6 +254,7 @@ class Orbit:
 
         theta_bounds = Bounds(self.kepl_params.theta, self.kepl_params.theta+360.0)
         self.position_bounds = simplifiy_position_theta(theta_bounds)
+        self.theta_indicies = np.linspace(self.position_bounds.min, self.position_bounds.max, self.NUM_POINTS)
 
         self.current_state = self._kep2cart()
         self.state_matrix = self.current_state # technically useless
@@ -271,6 +270,14 @@ class Orbit:
 
             if cart_vector_norm(row) > self.central_body.altitude_bounds.max:
                 raise ValueError("Warning, orbit escapes SOI!")
+
+    def update_position(self, theta : float):
+        self.position_bounds.min = theta
+        self.position_bounds.max = theta + 360.0
+        self.position_bounds = simplifiy_position_theta(self.position_bounds)
+
+        for i in range(len(self.current_state)):
+            self.current_state[i] = np.interp(theta, self.theta_indicies, self.state_matrix[:,i])
 
     def plot(self, fig_num : int):
         total_len = len(self.state_matrix)
@@ -399,4 +406,5 @@ if __name__ == "__main__":
             vel[row,col] = round(vel[row,col],4)
         print(vel[row,:])"""
 
-    Moon.plot(0)
+    Moon.update_position(0)
+    print(Moon.current_state)
