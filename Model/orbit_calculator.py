@@ -327,7 +327,7 @@ class Orbit:
         return out
 
 class Grav_Body(Orbit):
-    GRAV_CONST = 6.6743e-11
+    GRAV_CONST = 6.6742e11
     MASS_SUN = 1.989e30
 
     EARTH_KEPL = Kepl_Params(149.6e9, 0.0167, 0.0, 0.0, 23.45, 0.0)
@@ -338,6 +338,7 @@ class Grav_Body(Orbit):
 
     def __init__(self,
                  mass_kg : float,
+                 grav_parameter_mu_km : float,
                  radius_km : float,
                  kepl_params : Kepl_Params,
                  soi_radius_km : float,
@@ -352,7 +353,7 @@ class Grav_Body(Orbit):
         self.mass = mass_kg
         self.rad = radius_km*1000
 
-        self.mu = self.mass * self.GRAV_CONST
+        self.mu = grav_parameter_mu_km * 1e9
 
         self.soi = soi_radius_km*1000
 
@@ -381,6 +382,7 @@ class Grav_Body(Orbit):
 
 Earth = Grav_Body(mass_kg = 5.974e24,
                   radius_km = 6378.0,
+                  grav_parameter_mu_km = 398600.0,
                   kepl_params = Grav_Body.EARTH_KEPL,
                   color = Grav_Body.EARTH_COLOR,
                   soi_radius_km = 925000,
@@ -389,6 +391,7 @@ Earth = Grav_Body(mass_kg = 5.974e24,
 
 Moon = Grav_Body(mass_kg = 73.48e21,
                  radius_km = 1737.0,
+                 grav_parameter_mu_km = 4903,
                  kepl_params = Grav_Body.MOON_KEPL,
                  color = Grav_Body.MOON_COLOR,
                  soi_radius_km = 66200,

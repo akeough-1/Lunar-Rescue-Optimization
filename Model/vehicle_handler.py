@@ -22,8 +22,10 @@ class Vehicle:
 
         verify_cart_vector(dV)
 
-        v1 = self.orbit.current_state[:3]
+        v1 = self.orbit.current_state[3:]
         v2 = v1 + dV
+        print(v1)
+        print(v2)
 
         self.orbit.current_state[:3] = v2
         self.orbit.generate_orbit()
@@ -31,10 +33,8 @@ class Vehicle:
 if __name__ == "__main__":
     from orbit_calculator import Earth, Kepl_Params
 
-    untitled_spacecraft = Vehicle(10, 2, 20, 1, Orbit(Earth, Kepl_Params(100000000, 0.6, 0.0, 0.0, 0.0, 0.0)))
+    print(Earth.mu)
+    
+    untitled_spacecraft = Vehicle(10, 2, 20, 0.8, Orbit(Earth, Kepl_Params(1e8, 0, 0.0, 0.0, 0.0, 0.0)))
 
-    untitled_spacecraft.orbit.plot(0)
-
-    untitled_spacecraft.burn(np.array([1000,1000,1000]))
-
-    untitled_spacecraft.orbit.plot(0)
+    print(untitled_spacecraft.orbit.state_matrix[:,3:])
