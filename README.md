@@ -19,6 +19,8 @@ Interceptor initial orbit and position are the same every time
 The baseline and optimized flight path will always consist of exactly three burns, Lunar injection, target interception, and rendevous cancel
 - there would be at least one more burn after to return to Earth, but this is not considered in the optimization
 
+Each thrust is treated as instantaneous - not over time
+
 ## Optimization
 Objective: compare optimizing for fuel consumption and for mission time
 - unnecessary to do multi-objective, label that as future work :)
@@ -30,11 +32,9 @@ Constraints:
 
 Design Variables:
 - time before lunar injection burn
-    - burn direction
-    - burn magnitude
+    - burn dVx, dVy, dVz
 - time before target intercept burn
-    - burn direction
-    - burn magnitude
+    - burn dVx, dVy, dVz
 
 Baseline: first burn sequence that fulfills all constraints
 - it may be too difficult to auto-generate a baseline that fulfills time or fuel constraint

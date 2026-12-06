@@ -20,10 +20,14 @@ def simplifiy_position_theta(theta_bounds : Bounds) -> Bounds:
 
     return Bounds(theta_bounds.min, theta_bounds.max)
 
-def cart_vector_norm(vector : np.ndarray) -> float:
+def verify_cart_vector(vector : np.ndarray):
+    """checks that the vector is exactly 3 items in a row, otherwise raises error"""
     if np.shape(vector) != (3,):
         raise ValueError("Incorrect shape of cartesian vector")
-
+    
+def cart_vector_norm(vector : np.ndarray) -> float:
+    verify_cart_vector(vector)
+    
     norm = float(np.sqrt(vector[0]**2 + vector[1]**2 + vector[2]**2))
 
     return norm

@@ -272,10 +272,6 @@ class Orbit:
                 raise ValueError("Warning, orbit escapes SOI!")
 
     def update_position(self, theta : float):
-        self.position_bounds.min = theta
-        self.position_bounds.max = theta + 360.0
-        self.position_bounds = simplifiy_position_theta(self.position_bounds)
-
         for i in range(len(self.current_state)):
             self.current_state[i] = np.interp(theta, self.theta_indicies, self.state_matrix[:,i])
 
