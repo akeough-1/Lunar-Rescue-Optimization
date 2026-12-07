@@ -18,7 +18,7 @@ class Kepl_Params:
 
 class Orbit:
     NUM_POINTS = 100
-    ECC_BOUNDS = BoundsInt(1, 10)
+    ECC_BOUNDS = BoundsInt(1, 9)
     THETA_BOUNDS = BoundsInt(0, 360)
     RAAN_BOUNDS = BoundsInt(0, 360)
     INCL_BOUNDS = BoundsInt(0, 90)
@@ -161,11 +161,10 @@ class Orbit:
         ecc = 0.0
         a_range = BoundsInt(min = 0, max = 0)
 
-        while a_range.max <= a_range.min or ecc < self.ECC_BOUNDS.min:
-            ecc = randint(self.ECC_BOUNDS.min, self.ECC_BOUNDS.max)/10.0
+        ecc = randint(self.ECC_BOUNDS.min, self.ECC_BOUNDS.max)/10.0
 
-            a_range.max = int(self.central_body.altitude_bounds.min/(1 - ecc))
-            a_range.min = int(self.central_body.altitude_bounds.max/(1 - ecc))
+        a_range.max = int(self.central_body.altitude_bounds.max/(1 + ecc))
+        a_range.min = int(self.central_body.altitude_bounds.min/(1 - ecc))
 
         a = randint(a_range.min, a_range.max)
 
