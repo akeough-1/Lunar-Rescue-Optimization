@@ -17,7 +17,7 @@ class Kepl_Params:
     theta : float   # true anomaly
 
 class Orbit:
-    NUM_POINTS = 100
+    NUM_POINTS = 1000
     ECC_BOUNDS = BoundsInt(1, 9)
     THETA_BOUNDS = BoundsInt(0, 360)
     RAAN_BOUNDS = BoundsInt(0, 360)
@@ -227,9 +227,9 @@ class Orbit:
             num_points = override_num_points
 
         current_time = self.time_vector[-1]
-        time = np.linspace(current_time, current_time+time_dif, num_points)
+        max_step_size = time_dif/num_points
 
-        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
+        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), self.current_state, method="RK45", max_step=max_step_size, rtol=rtol, atol=atol)
 
         self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
         self.state_history : np.ndarray = np.vstack((self.state_history, solution.y.T[1:,:]))
@@ -278,10 +278,13 @@ class Orbit:
 
         self.current_state = self.state_history[-1,:]
 
-    def plot(self, fig_num : int, axes_on : bool = False):
-        total_len = len(self.universal_history)
-        trace_len = int(total_len*self.TRACE_PERCENT)
-        trace_index = total_len - trace_len
+    def plot(self, fig_num : int, axes_on : bool = False, traceback_time : float = 1e6):
+        time_elapsed = self.time_vector[-1] - self.time_vector[0]
+        trace_index = 0
+        while self.time_vector[trace_index] < time_elapsed - traceback_time:
+            trace_index += 1
+
+        print(time_elapsed - traceback_time)
 
         x = self.universal_history[:,0]
         y = self.universal_history[:,1]
