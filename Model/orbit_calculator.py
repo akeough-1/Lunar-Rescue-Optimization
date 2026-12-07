@@ -25,8 +25,6 @@ class Orbit:
     ARGP_BOUNDS = BoundsInt(0, 360)
 
     TRACE_PERCENT = 0.2
-    GRID_SCALE_FACTOR = 0.1
-    GRID_DENSITY = 20
 
     def _orbit_ode(self, t, state : np.ndarray):
         # one way to burn over time would be to input the accel vector from thrust here
@@ -277,53 +275,6 @@ class Orbit:
         self.verify_orbit()
 
         self.current_state = self.state_history[-1,:]
-
-    def plot(self, ax : Axes3D, axes_on : bool = False, traceback_time : float = 1e6):
-        time_elapsed = self.time_vector[-1] - self.time_vector[0]
-        trace_index = 0
-        while self.time_vector[trace_index] < time_elapsed - traceback_time:
-            trace_index += 1
-
-        x = self.universal_history[:,0]
-        y = self.universal_history[:,1]
-        z = self.universal_history[:,2]
-
-        # plot current location
-        ax.scatter(self.current_state[0]+self.origin[0], self.current_state[1]+self.origin[1], self.current_state[2]+self.origin[2], color="#000000", s=10)
-
-        # plot 1 index past trace index so no gap
-        ax.plot(x[:trace_index+1], y[:trace_index+1], z[:trace_index+1], color="#4DBEEE")
-
-        # plot trace
-        ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
-
-        # a number of things can go wrong here, just ask for forgiveness instead of over-complicating
-        try:
-            self.central_body.central_body.plot_body(ax)
-        except AttributeError:
-            pass
-
-        self.central_body.plot_body(ax)
-
-        if axes_on == False:
-            # plot a little reference surface on the xy plane
-            max_coordinate = max(abs(max(x)), abs(min(x)), abs(max(y)), abs(min(y)))
-            axis_scaling = max_coordinate*self.GRID_SCALE_FACTOR
-
-            spacing = np.linspace(-max_coordinate - axis_scaling, max_coordinate + axis_scaling, self.GRID_DENSITY)
-            gx, gy = np.meshgrid(spacing, spacing)
-            gz = np.full_like(gx, 0)
-
-            ax.plot_surface(gx, gy, gz, color="steelblue", alpha=0.15, edgecolor="gray", linewidth=0.5, zorder=0)
-
-            ax.set_axis_off()
-
-        else:
-            ax.set_xlabel("x")
-            ax.set_ylabel("y")
-            ax.set_zlabel("z")
-
-        ax.set_aspect("equal")
 
     def __repr__(self):
         out = ""

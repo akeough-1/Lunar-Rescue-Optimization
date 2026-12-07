@@ -1,7 +1,7 @@
 import numpy as np
 
 from helper_functions import Bounds, cart_vector_norm
-from orbit_calculator import Orbit, Kepl_Params
+from orbit_calculator import Orbit, Kepl_Params, Grav_Body
 from vehicle_handler import Vehicle
 from matplotlib import pyplot as plt
 
@@ -10,8 +10,11 @@ class System:
     def __init__(self,
                  interceptor : Vehicle,
                  target : Vehicle,
+                 *gravitational_bodies : Grav_Body
                  ):
         """Class to communicate between system classes and MDO classes"""
+
+        self.grav_bodies = gravitational_bodies
 
         self.interceptor = interceptor
         self.target = target
@@ -26,18 +29,68 @@ class System:
     def _update_soi(self):
         """need a way to update which soi a vehicle is under"""
 
-    def burn_interceptor(self,
-                         time : float,
-                         direction : tuple[float],
-                         magnitude_m_s : float,
-                         ):
+    def plot_system(self, 
+                    traceback_time : float = 1e6, 
+                    fig_num : int = 0, 
+                    axes_on : bool = False, 
+                    grid_scale : float = 0.1, 
+                    grid_density : int = 20,
+                    ):
+        
+        fig = plt.figure(fig_num)
+        ax = fig.add_subplot(projection="3d")
 
-        pass
+        max_coordinate = 0
+        for orb in (target.orbit, interceptor.orbit):
+
+            time_elapsed = orb.time_vector[-1] - orb.time_vector[0]
+            trace_index = 0
+            while orb.time_vector[trace_index] < time_elapsed - traceback_time:
+                trace_index += 1
+
+            x = orb.universal_history[:,0]
+            y = orb.universal_history[:,1]
+            z = orb.universal_history[:,2]
+
+            temp_max = max(abs(max(x)), abs(min(x)), abs(max(y)), abs(min(y)))
+            if temp_max > max_coordinate:
+                max_coordinate = temp_max
+
+            # plot current location
+            ax.scatter(orb.current_state[0]+orb.origin[0], orb.current_state[1]+orb.origin[1], orb.current_state[2]+orb.origin[2], color="#000000", s=10)
+
+            # plot 1 index past trace index so no gap
+            ax.plot(x[:trace_index+1], y[:trace_index+1], z[:trace_index+1], color="#4DBEEE")
+
+            # plot trace
+            ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
+
+        for body in self.grav_bodies:
+            body.plot_body(ax)
+        
+        if axes_on == False:
+            # plot a little reference surface on the xy plane
+            axis_scaling = max_coordinate*grid_scale
+
+            spacing = np.linspace(-max_coordinate - axis_scaling, max_coordinate + axis_scaling, grid_density)
+            gx, gy = np.meshgrid(spacing, spacing)
+            gz = np.full_like(gx, 0)
+
+            ax.plot_surface(gx, gy, gz, color="steelblue", alpha=0.15, edgecolor="gray", linewidth=0.5, zorder=0)
+
+            ax.set_axis_off()
+        
+        else:
+            ax.set_xlabel("x")
+            ax.set_ylabel("y")
+            ax.set_zlabel("z")
+
+        ax.set_aspect("equal")
+        fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+        plt.show()
 
 if __name__ == "__main__":
     from orbit_calculator import Earth, Moon
-    fig = plt.figure()
-    ax = fig.add_subplot(projection="3d")
 
     target = Vehicle(10, 5, 0, 0, Orbit(Moon))
     interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(1e8,0,0,0,0,0)))
@@ -45,8 +98,5 @@ if __name__ == "__main__":
     target.orbit.update_position(5e6)
     interceptor.orbit.update_position(5e6)
 
-    target.orbit.plot(ax)
-    interceptor.orbit.plot(ax)
-    
-    fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
-    plt.show()
+    system = System(interceptor, target, Earth, Moon)
+    system.plot_system()
