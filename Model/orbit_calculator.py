@@ -17,7 +17,7 @@ class Kepl_Params:
     theta : float   # true anomaly
 
 class Orbit:
-    NUM_POINTS = 100
+    NUM_POINTS = 5
     ECC_BOUNDS = BoundsInt(1, 10)
     THETA_BOUNDS = BoundsInt(0, 360)
     RAAN_BOUNDS = BoundsInt(0, 360)
@@ -218,19 +218,21 @@ class Orbit:
 
     def generate_orbit(self, time_dif:float, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
         """Calculate the complete state matrix (Cartesian position and velocity) from the current orbital parameters"""
+
+        # don't make this predict, make it propagate along the time difference (huge)
         
         if override_num_points is None:
             num_points = self.NUM_POINTS
         else:
             num_points = override_num_points
 
-        time = np.linspace(0, time_dif, num_points)
+        current_time = self.time_vector[-1]
+        time = np.linspace(current_time, time_dif, num_points)
 
-        solution = solve_ivp(self._orbit_ode, (0,time_dif), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
+        solution = solve_ivp(self._orbit_ode, (current_time,time_dif), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
 
-        self.time_vector : np.ndarray = solution.t
-
-        self.state_matrix : np.ndarray = solution.y.T
+        self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
+        self.state_matrix : np.ndarray = np.vstack((self.state_matrix, solution.y.T[1:,:]))
 
         self.universal_matrix = self.state_matrix.copy()
         for r in range(len(self.universal_matrix)):
@@ -238,6 +240,7 @@ class Orbit:
 
     def __init__(self,
                  central_body : Grav_Body,
+                 initial_time : float = 0,
                  kepl_params : Kepl_Params|None = None,
                  initial_prediction_time_s : float = 100000,
                  ):
@@ -252,10 +255,13 @@ class Orbit:
             if self.kepl_params.ecc >= 1.0:
                 raise ValueError("Warning, orbit must be circular or elliptical at initialization")
 
+        self.last_update_time = initial_time
+
         self.current_state = self._kep2cart()
-        self.state_matrix = self.current_state.copy()
+        self.state_matrix = self.current_state.copy() #np.zeros((1,6))
+        #self.state_matrix[0,:] = self.current_state
         self.time_vector = np.zeros(1)
-        self.generate_orbit(time_dif=initial_prediction_time_s)
+        self.generate_orbit(time_dif=initial_prediction_time_s) # NO PREDICT!!!
 
         self.verify_orbit()
 
@@ -269,6 +275,7 @@ class Orbit:
                 raise ValueError("Warning, orbit escapes SOI!")
 
     def update_position(self, time_dif : float):
+        # need a way to freeze the existing trajectory and continue from the current position
         if time_dif > self.time_vector[-1]:
             self.generate_orbit(time_dif)
 
@@ -410,9 +417,9 @@ Moon = Grav_Body(mass_kg = 73.48e21,
                 )
 
 if __name__ == "__main__":
-    #print(Moon.state_matrix[:,:3])
-    Moon.update_position(1e4)
-    #print()
-    #print()
+    print(Moon.state_matrix[:,:3])
+    Moon.update_position(2e5)
+    print()
+    print()
     print(Moon.state_matrix[:,:3])
     Moon.plot(0)
