@@ -278,20 +278,15 @@ class Orbit:
 
         self.current_state = self.state_history[-1,:]
 
-    def plot(self, fig_num : int, axes_on : bool = False, traceback_time : float = 1e6):
+    def plot(self, ax : Axes3D, axes_on : bool = False, traceback_time : float = 1e6):
         time_elapsed = self.time_vector[-1] - self.time_vector[0]
         trace_index = 0
         while self.time_vector[trace_index] < time_elapsed - traceback_time:
             trace_index += 1
 
-        print(time_elapsed - traceback_time)
-
         x = self.universal_history[:,0]
         y = self.universal_history[:,1]
         z = self.universal_history[:,2]
-
-        fig = plt.figure(fig_num)
-        ax = fig.add_subplot(projection="3d")
 
         # plot current location
         ax.scatter(self.current_state[0]+self.origin[0], self.current_state[1]+self.origin[1], self.current_state[2]+self.origin[2], color="#000000", s=10)
@@ -329,9 +324,6 @@ class Orbit:
             ax.set_zlabel("z")
 
         ax.set_aspect("equal")
-        fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
-
-        plt.show()
 
     def __repr__(self):
         out = ""
@@ -416,5 +408,4 @@ Moon = Grav_Body(mass_kg = 73.48e21,
                 )
 
 if __name__ == "__main__":
-    print(Moon.state_history[:,:3])
-    Moon.plot(0)
+    pass

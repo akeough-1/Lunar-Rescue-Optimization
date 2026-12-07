@@ -34,4 +34,4 @@ if __name__ == "__main__":
     untitled_spacecraft.orbit.update_position(2e5)
     untitled_spacecraft.burn(np.array([0,1000,0]))
     untitled_spacecraft.orbit.update_position(2e5)
-    untitled_spacecraft.orbit.plot(0)
+    #untitled_spacecraft.orbit.plot(0)
