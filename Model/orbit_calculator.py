@@ -17,7 +17,7 @@ class Kepl_Params:
     theta : float   # true anomaly
 
 class Orbit:
-    NUM_POINTS = 5
+    NUM_POINTS = 100
     ECC_BOUNDS = BoundsInt(1, 10)
     THETA_BOUNDS = BoundsInt(0, 360)
     RAAN_BOUNDS = BoundsInt(0, 360)
@@ -29,6 +29,7 @@ class Orbit:
     GRID_DENSITY = 20
 
     def _orbit_ode(self, t, state : np.ndarray):
+        # one way to burn over time would be to input the accel vector from thrust here
         location = state[:3]
         verify_cart_vector(location)
         norm = cart_vector_norm(location)
@@ -227,22 +228,21 @@ class Orbit:
             num_points = override_num_points
 
         current_time = self.time_vector[-1]
-        time = np.linspace(current_time, time_dif, num_points)
+        time = np.linspace(current_time, current_time+time_dif, num_points)
 
-        solution = solve_ivp(self._orbit_ode, (current_time,time_dif), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
+        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
 
         self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
-        self.state_matrix : np.ndarray = np.vstack((self.state_matrix, solution.y.T[1:,:]))
+        self.state_history : np.ndarray = np.vstack((self.state_history, solution.y.T[1:,:]))
 
-        self.universal_matrix = self.state_matrix.copy()
-        for r in range(len(self.universal_matrix)):
-            self.universal_matrix[r,:3] += self.origin
+        self.universal_history = self.state_history.copy()
+        for r in range(len(self.universal_history)):
+            self.universal_history[r,:3] += self.origin
 
     def __init__(self,
                  central_body : Grav_Body,
-                 initial_time : float = 0,
                  kepl_params : Kepl_Params|None = None,
-                 initial_prediction_time_s : float = 100000,
+                 initial_time : float = 0,
                  ):
 
         self.central_body = central_body
@@ -255,18 +255,14 @@ class Orbit:
             if self.kepl_params.ecc >= 1.0:
                 raise ValueError("Warning, orbit must be circular or elliptical at initialization")
 
-        self.last_update_time = initial_time
-
         self.current_state = self._kep2cart()
-        self.state_matrix = self.current_state.copy() #np.zeros((1,6))
-        #self.state_matrix[0,:] = self.current_state
-        self.time_vector = np.zeros(1)
-        self.generate_orbit(time_dif=initial_prediction_time_s) # NO PREDICT!!!
-
-        self.verify_orbit()
+        self.state_history = np.zeros((1,len(self.current_state)))
+        self.state_history[-1, :] = self.current_state
+        self.universal_history = self.state_history.copy()
+        self.time_vector = np.array([initial_time])
 
     def verify_orbit(self):
-        path = self.state_matrix[:,:3]
+        path = self.state_history[:,:3]
         for row in path:
             if cart_vector_norm(row) < self.central_body.altitude_bounds.min:
                 raise ValueError("Warning, orbit too low!")
@@ -275,21 +271,22 @@ class Orbit:
                 raise ValueError("Warning, orbit escapes SOI!")
 
     def update_position(self, time_dif : float):
-        # need a way to freeze the existing trajectory and continue from the current position
-        if time_dif > self.time_vector[-1]:
-            self.generate_orbit(time_dif)
+        """Generates the path that the orbit takes to its new location, updates the current position,
+        and stores state history"""
 
-        for i in range(len(self.current_state)):
-            self.current_state[i] = np.interp(time_dif, self.time_vector, self.state_matrix[:,i])
+        self.generate_orbit(time_dif=time_dif)
+        self.verify_orbit()
+
+        self.current_state = self.state_history[-1,:]
 
     def plot(self, fig_num : int, axes_on : bool = False):
-        total_len = len(self.universal_matrix)
+        total_len = len(self.universal_history)
         trace_len = int(total_len*self.TRACE_PERCENT)
         trace_index = total_len - trace_len
 
-        x = self.universal_matrix[:,0]
-        y = self.universal_matrix[:,1]
-        z = self.universal_matrix[:,2]
+        x = self.universal_history[:,0]
+        y = self.universal_history[:,1]
+        z = self.universal_history[:,2]
 
         fig = plt.figure(fig_num)
         ax = fig.add_subplot(projection="3d")
@@ -362,7 +359,7 @@ class Grav_Body(Orbit):
                  ):
 
         if central_body is not None:
-            super().__init__(central_body,kepl_params)
+            super().__init__(central_body=central_body,kepl_params=kepl_params)
 
         else:
             self.current_state = np.zeros(6)
@@ -417,9 +414,5 @@ Moon = Grav_Body(mass_kg = 73.48e21,
                 )
 
 if __name__ == "__main__":
-    print(Moon.state_matrix[:,:3])
-    Moon.update_position(2e5)
-    print()
-    print()
-    print(Moon.state_matrix[:,:3])
+    print(Moon.state_history[:,:3])
     Moon.plot(0)
