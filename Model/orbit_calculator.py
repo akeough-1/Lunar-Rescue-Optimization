@@ -11,10 +11,10 @@ from helper_functions import Bounds, BoundsInt, simplifiy_position_theta, cart_v
 class Kepl_Params:
     a : float       # semi-major axis
     ecc : float     # eccentricity
-    theta : float   # true anomaly
-    raan : float    # right ascension of the ascending node
     incl : float    # inclination
+    raan : float    # right ascension of the ascending node
     argp : float    # percienter anomaly
+    theta : float   # true anomaly
 
 class Orbit:
     NUM_POINTS = 360
@@ -216,7 +216,7 @@ class Orbit:
 
         return cart_vec
 
-    def generate_orbit(self, override_num_points : int|None = None):
+    def generate_orbit(self, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
         """Calculate the complete state matrix (Cartesian position and velocity) from the current orbital parameters"""
         
         if override_num_points is None:
@@ -234,7 +234,7 @@ class Orbit:
         period = self.position2time(theta_i, theta_f)
         time = np.linspace(0, period, num_points)
 
-        solution = solve_ivp(self._orbit_ode, (0,period), self.current_state, method="RK45", t_eval=time)
+        solution = solve_ivp(self._orbit_ode, (0,period), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
 
         # for some reason scipy transforms it as a part of solve_ivp :shrug:
         self.state_matrix = solution.y.T
@@ -299,7 +299,6 @@ class Orbit:
 
         self.central_body.plot_body(ax)
 
-        ax.set_aspect("equal")
         if axes_on == False:
             # plot a little reference surface on the xy plane (got most of this from AI and it's actually really nice)
             x_limit = Bounds(min = min(x) - abs(min(x)*self.GRID_SCALE_FACTOR), max = max(x) + abs(max(x)*self.GRID_SCALE_FACTOR))
@@ -319,6 +318,7 @@ class Orbit:
             ax.set_ylabel("y")
             ax.set_zlabel("z")
 
+        ax.set_aspect("equal")
         fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
 
         plt.show()
