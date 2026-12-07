@@ -25,8 +25,8 @@ class Orbit:
     ARGP_BOUNDS = BoundsInt(0, 360)
 
     TRACE_PERCENT = 0.2
-    GRID_SCALE_FACTOR = 0.5
-    GRID_DENSITY = 10
+    GRID_SCALE_FACTOR = 0.1
+    GRID_DENSITY = 20
 
     def _orbit_ode(self, t, state : np.ndarray):
         location = state[:3]
@@ -312,13 +312,11 @@ class Orbit:
 
         if axes_on == False:
             # plot a little reference surface on the xy plane
-            x_increase = (max(x) - min(x)) * self.GRID_SCALE_FACTOR
-            y_increase = (max(y) - min(y)) * self.GRID_SCALE_FACTOR
+            max_coordinate = max(abs(max(x)), abs(min(x)), abs(max(y)), abs(min(y)))
+            axis_scaling = max_coordinate*self.GRID_SCALE_FACTOR
 
-            # (got most of this from AI and it's actually really nice)
-            grid_x = np.linspace(min(x) - x_increase, max(x) + x_increase, self.GRID_DENSITY)
-            grid_y = np.linspace(min(y) - y_increase, max(y) + y_increase, self.GRID_DENSITY)
-            gx, gy = np.meshgrid(grid_x, grid_y)
+            spacing = np.linspace(-max_coordinate - axis_scaling, max_coordinate + axis_scaling, self.GRID_DENSITY)
+            gx, gy = np.meshgrid(spacing, spacing)
             gz = np.full_like(gx, 0)
 
             ax.plot_surface(gx, gy, gz, color="steelblue", alpha=0.15, edgecolor="gray", linewidth=0.5, zorder=0)
@@ -388,7 +386,7 @@ class Grav_Body(Orbit):
     def plot_body(self, axis : Axes3D):
         """pass the return of this function directly into ax.plot_surface"""
 
-        # also got this from AI
+        # got this from AI
         u = np.linspace(0, 2*np.pi, 50)
         v = np.linspace(0, np.pi, 50)
 
