@@ -237,7 +237,11 @@ class Orbit:
         solution = solve_ivp(self._orbit_ode, (0,period), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
 
         # for some reason scipy transforms it as a part of solve_ivp :shrug:
-        self.state_matrix = solution.y.T
+        self.state_matrix : np.ndarray = solution.y.T
+
+        self.universal_matrix = self.state_matrix.copy()
+        for r in range(len(self.universal_matrix)):
+            self.universal_matrix[r,:3] += self.origin
 
         self.theta_bounds = simplifiy_position_theta(self.theta_bounds)
 
@@ -247,6 +251,7 @@ class Orbit:
                  ):
 
         self.central_body = central_body
+        self.origin = self.central_body.current_state[:3] # set origin coordinates for a simple transform
 
         if kepl_params is None:
             self.kepl_params = self._gen_random()
@@ -261,7 +266,7 @@ class Orbit:
         self.current_state = self._kep2cart()
         self.generate_orbit()
 
-        #self.verify_orbit()
+        self.verify_orbit()
 
     def verify_orbit(self):
         path = self.state_matrix[:,:3]
@@ -277,13 +282,13 @@ class Orbit:
             self.current_state[i] = np.interp(theta, self.theta_indicies, self.state_matrix[:,i])
 
     def plot(self, fig_num : int, axes_on : bool = False):
-        total_len = len(self.state_matrix)
+        total_len = len(self.universal_matrix)
         trace_len = int(total_len*self.TRACE_PERCENT)
         trace_index = total_len - trace_len
 
-        x = self.state_matrix[:,0]
-        y = self.state_matrix[:,1]
-        z = self.state_matrix[:,2]
+        x = self.universal_matrix[:,0]
+        y = self.universal_matrix[:,1]
+        z = self.universal_matrix[:,2]
 
         fig = plt.figure(fig_num)
         ax = fig.add_subplot(projection="3d")
@@ -296,6 +301,12 @@ class Orbit:
 
         # plot trace
         ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
+
+        # a number of things can go wrong here, just ask for forgiveness instead of over-complicating
+        try:
+            self.central_body.central_body.plot_body(ax)
+        except AttributeError:
+            pass
 
         self.central_body.plot_body(ax)
 
@@ -354,6 +365,9 @@ class Grav_Body(Orbit):
         if central_body is not None:
             super().__init__(central_body,kepl_params)
 
+        else:
+            self.current_state = np.zeros(6)
+
         self.mass = mass_kg
         self.rad = radius_km*1000
 
@@ -378,9 +392,10 @@ class Grav_Body(Orbit):
         u = np.linspace(0, 2*np.pi, 50)
         v = np.linspace(0, np.pi, 50)
 
-        x = self.rad * np.outer(np.cos(u), np.sin(v))
-        y = self.rad * np.outer(np.sin(u), np.sin(v))
-        z = self.rad * np.outer(np.ones_like(u), np.cos(v))
+        # add offset for universal plot
+        x = self.rad * np.outer(np.cos(u), np.sin(v)) + self.current_state[0]
+        y = self.rad * np.outer(np.sin(u), np.sin(v)) + self.current_state[1]
+        z = self.rad * np.outer(np.ones_like(u), np.cos(v)) + self.current_state[2]
 
         axis.plot_surface(x, y, z, color=self.color, edgecolor="none")
 
