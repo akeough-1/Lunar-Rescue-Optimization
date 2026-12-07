@@ -271,6 +271,8 @@ class Orbit:
         """Generates the path that the orbit takes to its new location, updates the current position,
         and stores state history"""
 
+        self.origin = self.central_body.current_state[:3]
+        
         self.generate_orbit(time_dif=time_dif)
         self.verify_orbit()
 

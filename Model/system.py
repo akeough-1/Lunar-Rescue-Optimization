@@ -29,6 +29,16 @@ class System:
     def _update_soi(self):
         """need a way to update which soi a vehicle is under"""
 
+    def pass_time(self, time_dif : float):
+        for body in self.grav_bodies:
+            try:
+                body.update_position(time_dif)
+            except AttributeError:
+                pass
+
+        self.interceptor.orbit.update_position(time_dif)
+        self.target.orbit.update_position(time_dif)
+
     def plot_system(self, 
                     traceback_time : float = 1e6, 
                     fig_num : int = 0, 
@@ -95,8 +105,6 @@ if __name__ == "__main__":
     target = Vehicle(10, 5, 0, 0, Orbit(Moon))
     interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(1e8,0,0,0,0,0)))
 
-    target.orbit.update_position(5e6)
-    interceptor.orbit.update_position(5e6)
-
     system = System(interceptor, target, Earth, Moon)
+    system.pass_time(1e6)
     system.plot_system()
