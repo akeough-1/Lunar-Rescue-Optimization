@@ -1,10 +1,11 @@
 import numpy as np
+from scipy.integrate import solve_ivp
 from dataclasses import dataclass
 from random import randint
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
 
-from helper_functions import Bounds, BoundsInt, simplifiy_position_theta, cart_vector_norm
+from helper_functions import Bounds, BoundsInt, simplifiy_position_theta, cart_vector_norm, verify_cart_vector
 
 @dataclass
 class Kepl_Params:
@@ -16,7 +17,7 @@ class Kepl_Params:
     argp : float    # percienter anomaly
 
 class Orbit:
-    NUM_POINTS = int(1e2)
+    NUM_POINTS = 360
     ECC_BOUNDS = BoundsInt(1, 10)
     THETA_BOUNDS = BoundsInt(0, 360)
     RAAN_BOUNDS = BoundsInt(0, 360)
@@ -26,6 +27,17 @@ class Orbit:
     TRACE_PERCENT = 0.2
     GRID_SCALE_FACTOR = 0.5
     GRID_DENSITY = 10
+
+    def _orbit_ode(self, t, state : np.ndarray):
+        location = state[:3]
+        verify_cart_vector(location)
+        norm = cart_vector_norm(location)
+
+        xdot = np.zeros(6)
+        xdot[:3] = state[3:]
+        xdot[3:] = -self.central_body.mu*state[:3]/norm**3
+
+        return xdot
 
     def true2mean(self, theta : float) -> float:
         """Converts the true anomaly (theta, deg) of an orbit to the mean anolmaly (M, rad). Returns mean anomaly"""
@@ -204,41 +216,30 @@ class Orbit:
 
         return cart_vec
 
-    def generate_orbit(self, 
-                       override_theta_bounds : Bounds|None = None,
-                       override_initial_state : np.ndarray|None = None,
-                       override_num_points : int|None = None
-                       ):
-
-        # verify that final theta is simplified
-        if override_theta_bounds is None:
-            self.position_bounds = simplifiy_position_theta(self.position_bounds)
-        else:
-            self.position_bounds = simplifiy_position_theta(override_theta_bounds)
-
-        # then unsimplify it lmao
-        if self.position_bounds.max < self.position_bounds.min:
-            self.position_bounds.max += 360
-
+    def generate_orbit(self, override_num_points : int|None = None):
+        """Calculate the complete state matrix (Cartesian position and velocity) from the current orbital parameters"""
+        
         if override_num_points is None:
             num_points = self.NUM_POINTS
         else:
             num_points = override_num_points
-            self.theta_indicies = np.linspace(self.position_bounds.min, self.position_bounds.max, num_points)
 
-        state_matrix = np.zeros([num_points, 6])
+        # set up the values for an array
+        theta_i = self.theta_bounds.min
+        theta_f = self.theta_bounds.max
+        while theta_f < theta_i:
+            theta_f += 360.0
 
-        if override_initial_state is None:
-            state_matrix[0,:] = self.current_state
-        else:
-            state_matrix[0,:] = override_initial_state
+        #self.theta_indicies = np.linspace(theta_i, theta_f, num_points)    
+        period = self.position2time(theta_i, theta_f)
+        time = np.linspace(0, period, num_points)
 
-        for i in range(1, num_points):
-            state_matrix[i,:] = self._kep2cart(theta_override=self.theta_indicies[i])
+        solution = solve_ivp(self._orbit_ode, (0,period), self.current_state, method="RK45", t_eval=time)
 
-        self.state_matrix = state_matrix
+        # for some reason scipy transforms it as a part of solve_ivp :shrug:
+        self.state_matrix = solution.y.T
 
-        self.position_bounds = simplifiy_position_theta(self.position_bounds)
+        self.theta_bounds = simplifiy_position_theta(self.theta_bounds)
 
     def __init__(self,
                  central_body : Grav_Body,
@@ -251,16 +252,16 @@ class Orbit:
             self.kepl_params = self._gen_random()
         else:
             self.kepl_params = kepl_params
+            if self.kepl_params.ecc >= 1.0:
+                raise ValueError("Warning, orbit must be circular or elliptical at initialization")
 
-        theta_bounds = Bounds(self.kepl_params.theta, self.kepl_params.theta+360.0)
-        self.position_bounds = simplifiy_position_theta(theta_bounds)
-        self.theta_indicies = np.linspace(self.position_bounds.min, self.position_bounds.max, self.NUM_POINTS)
+        # on init, do all 360 degrees
+        self.theta_bounds = Bounds(self.kepl_params.theta, self.kepl_params.theta+360)
 
         self.current_state = self._kep2cart()
-        self.state_matrix = self.current_state # technically useless
-        self.generate_orbit(override_num_points=360)
+        self.generate_orbit()
 
-        self.verify_orbit()
+        #self.verify_orbit()
 
     def verify_orbit(self):
         path = self.state_matrix[:,:3]
@@ -275,7 +276,7 @@ class Orbit:
         for i in range(len(self.current_state)):
             self.current_state[i] = np.interp(theta, self.theta_indicies, self.state_matrix[:,i])
 
-    def plot(self, fig_num : int):
+    def plot(self, fig_num : int, axes_on : bool = False):
         total_len = len(self.state_matrix)
         trace_len = int(total_len*self.TRACE_PERCENT)
         trace_index = total_len - trace_len
@@ -296,26 +297,28 @@ class Orbit:
         # plot trace
         ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
 
-        # plot a little reference surface on the xy plane (got most of this from AI and it's actually really nice)
-        x_limit = Bounds(min = min(x) - abs(min(x)*self.GRID_SCALE_FACTOR), max = max(x) + abs(max(x)*self.GRID_SCALE_FACTOR))
-        y_limit = Bounds(min = min(y) - abs(min(y)*self.GRID_SCALE_FACTOR), max = max(y) + abs(max(y)*self.GRID_SCALE_FACTOR))
-
-        grid_x = np.linspace(x_limit.min, x_limit.max, self.GRID_DENSITY)
-        grid_y = np.linspace(y_limit.min, y_limit.max, self.GRID_DENSITY)
-        gx, gy = np.meshgrid(grid_x, grid_y)
-        gz = np.full_like(gx, 0)
-
-        ax.plot_surface(gx, gy, gz,
-                        color="steelblue",
-                        alpha=0.15,
-                        edgecolor="gray",
-                        linewidth=0.5,
-                        zorder=0)
-
         self.central_body.plot_body(ax)
 
         ax.set_aspect("equal")
-        ax.set_axis_off()
+        if axes_on == False:
+            # plot a little reference surface on the xy plane (got most of this from AI and it's actually really nice)
+            x_limit = Bounds(min = min(x) - abs(min(x)*self.GRID_SCALE_FACTOR), max = max(x) + abs(max(x)*self.GRID_SCALE_FACTOR))
+            y_limit = Bounds(min = min(y) - abs(min(y)*self.GRID_SCALE_FACTOR), max = max(y) + abs(max(y)*self.GRID_SCALE_FACTOR))
+
+            grid_x = np.linspace(x_limit.min, x_limit.max, self.GRID_DENSITY)
+            grid_y = np.linspace(y_limit.min, y_limit.max, self.GRID_DENSITY)
+            gx, gy = np.meshgrid(grid_x, grid_y)
+            gz = np.full_like(gx, 0)
+
+            ax.plot_surface(gx, gy, gz, color="steelblue", alpha=0.15, edgecolor="gray", linewidth=0.5, zorder=0)
+
+            ax.set_axis_off()
+
+        else:
+            ax.set_xlabel("x")
+            ax.set_ylabel("y")
+            ax.set_zlabel("z")
+
         fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
 
         plt.show()
@@ -399,11 +402,4 @@ Moon = Grav_Body(mass_kg = 73.48e21,
                 )
 
 if __name__ == "__main__":
-    """vel = Moon.state_matrix[:,3:6].copy()
-    for row in range(0,len(vel)):
-        for col in (0,1,2):
-            vel[row,col] = round(vel[row,col],4)
-        print(vel[row,:])"""
-
-    Moon.update_position(0)
-    print(Moon.current_state)
+    Moon.plot(0)
