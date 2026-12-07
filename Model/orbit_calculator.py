@@ -300,12 +300,13 @@ class Orbit:
         self.central_body.plot_body(ax)
 
         if axes_on == False:
-            # plot a little reference surface on the xy plane (got most of this from AI and it's actually really nice)
-            x_limit = Bounds(min = min(x) - abs(min(x)*self.GRID_SCALE_FACTOR), max = max(x) + abs(max(x)*self.GRID_SCALE_FACTOR))
-            y_limit = Bounds(min = min(y) - abs(min(y)*self.GRID_SCALE_FACTOR), max = max(y) + abs(max(y)*self.GRID_SCALE_FACTOR))
+            # plot a little reference surface on the xy plane
+            x_increase = (max(x) - min(x)) * self.GRID_SCALE_FACTOR
+            y_increase = (max(y) - min(y)) * self.GRID_SCALE_FACTOR
 
-            grid_x = np.linspace(x_limit.min, x_limit.max, self.GRID_DENSITY)
-            grid_y = np.linspace(y_limit.min, y_limit.max, self.GRID_DENSITY)
+            # (got most of this from AI and it's actually really nice)
+            grid_x = np.linspace(min(x) - x_increase, max(x) + x_increase, self.GRID_DENSITY)
+            grid_y = np.linspace(min(y) - y_increase, max(y) + y_increase, self.GRID_DENSITY)
             gx, gy = np.meshgrid(grid_x, grid_y)
             gz = np.full_like(gx, 0)
 

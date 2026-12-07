@@ -31,6 +31,6 @@ class Vehicle:
 if __name__ == "__main__":
     from orbit_calculator import Earth, Kepl_Params
 
-    untitled_spacecraft = Vehicle(10, 2, 20, 0.8, Orbit(Earth, Kepl_Params(1e8, 0.9, 50, 50.0, 0.0, 90)))
+    untitled_spacecraft = Vehicle(10, 2, 20, 0.8, Orbit(Earth, Kepl_Params(1e8, 0, 50, 50.0, 0.0, 90)))
 
     untitled_spacecraft.orbit.plot(0)
