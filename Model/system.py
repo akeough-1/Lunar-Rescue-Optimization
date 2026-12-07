@@ -18,6 +18,9 @@ class System:
         self.time_elapsed = 0.0
         self.target_separation : float|None = None #wait until lunar injection
 
+    def _update_soi(self):
+        """need a way to update which soi a vehicle is under"""
+
     def burn_interceptor(self,
                          time : float,
                          direction : tuple[float],

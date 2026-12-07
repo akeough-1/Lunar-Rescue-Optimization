@@ -134,7 +134,7 @@ class Orbit:
         m2 = self.true2mean(theta2)
 
         if m1 > m2:
-            dm = 2*np.pi - (m1 - m2);
+            dm = 2*np.pi - (m1 - m2)
             transit_time = np.sqrt(abs(self.kepl_params.a)**3 / self.central_body.mu) * dm
 
         elif m1 < m2:
@@ -216,7 +216,7 @@ class Orbit:
 
         return cart_vec
 
-    def generate_orbit(self, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
+    def generate_orbit(self, time_dif:float = 10000, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
         """Calculate the complete state matrix (Cartesian position and velocity) from the current orbital parameters"""
         
         if override_num_points is None:
@@ -224,20 +224,15 @@ class Orbit:
         else:
             num_points = override_num_points
 
-        # set up the values for an array
-        theta_i = self.theta_bounds.min
-        theta_f = self.theta_bounds.max
-        while theta_f < theta_i:
-            theta_f += 360.0
+        time = np.linspace(0, time_dif, num_points)
 
-        #self.theta_indicies = np.linspace(theta_i, theta_f, num_points)    
-        period = self.position2time(theta_i, theta_f)
-        time = np.linspace(0, period, num_points)
+        solution = solve_ivp(self._orbit_ode, (0,time_dif), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
 
-        solution = solve_ivp(self._orbit_ode, (0,period), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
+        # append new time vector to existing, ignoring overlap
+        self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
 
-        # for some reason scipy transforms it as a part of solve_ivp :shrug:
-        self.state_matrix : np.ndarray = solution.y.T
+        # append the transform of the solution to the existing state matrix, ignoring the overlap
+        self.state_matrix : np.ndarray = np.vstack((self.state_matrix, solution.y.T[1:,:]))
 
         self.universal_matrix = self.state_matrix.copy()
         for r in range(len(self.universal_matrix)):
@@ -264,6 +259,8 @@ class Orbit:
         self.theta_bounds = Bounds(self.kepl_params.theta, self.kepl_params.theta+360)
 
         self.current_state = self._kep2cart()
+        self.state_matrix = self.current_state.copy()
+        self.time_vector = np.zeros(1)
         self.generate_orbit()
 
         self.verify_orbit()
@@ -277,9 +274,12 @@ class Orbit:
             if cart_vector_norm(row) > self.central_body.altitude_bounds.max:
                 raise ValueError("Warning, orbit escapes SOI!")
 
-    def update_position(self, theta : float):
+    def update_position(self, time_dif : float):
+        if time_dif > self.time_vector[-1]:
+            self.generate_orbit(time_dif) # right now this calculates everything again, which works but is inefficient
+
         for i in range(len(self.current_state)):
-            self.current_state[i] = np.interp(theta, self.theta_indicies, self.state_matrix[:,i])
+            self.current_state[i] = np.interp(time_dif, self.time_vector, self.state_matrix[:,i])
 
     def plot(self, fig_num : int, axes_on : bool = False):
         total_len = len(self.universal_matrix)
@@ -293,8 +293,8 @@ class Orbit:
         fig = plt.figure(fig_num)
         ax = fig.add_subplot(projection="3d")
 
-        # plot final location
-        ax.scatter(x[-1], y[-1], z[-1], color="#000000", s=10)
+        # plot current location
+        ax.scatter(self.current_state[0]+self.origin[0], self.current_state[1]+self.origin[1], self.current_state[2]+self.origin[2], color="#000000", s=10)
 
         # plot 1 index past trace index so no gap
         ax.plot(x[:trace_index+1], y[:trace_index+1], z[:trace_index+1], color="#4DBEEE")
