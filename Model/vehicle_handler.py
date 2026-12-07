@@ -26,7 +26,7 @@ class Vehicle:
         v2 = v1 + dV
 
         self.orbit.current_state[3:] = v2
-        self.orbit.generate_orbit()
+        self.orbit.generate_orbit(self.orbit.time_vector[-1])
 
 if __name__ == "__main__":
     from orbit_calculator import Earth, Kepl_Params, Moon
@@ -34,5 +34,8 @@ if __name__ == "__main__":
     untitled_spacecraft = Vehicle(10, 2, 20, 0.8, Orbit(Moon, Kepl_Params(1e7, 0, 50, 50.0, 0.0, 90)))
     untitled_spacecraft.orbit.plot(0)
 
-    untitled_spacecraft.orbit.update_position(9000)
+    untitled_spacecraft.burn(np.array([1000,0,0]))
+    untitled_spacecraft.orbit.plot(0)
+
+    untitled_spacecraft.orbit.update_position(10000)
     untitled_spacecraft.orbit.plot(0)

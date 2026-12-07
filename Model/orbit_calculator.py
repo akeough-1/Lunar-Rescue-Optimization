@@ -17,7 +17,7 @@ class Kepl_Params:
     theta : float   # true anomaly
 
 class Orbit:
-    NUM_POINTS = 360
+    NUM_POINTS = 100
     ECC_BOUNDS = BoundsInt(1, 10)
     THETA_BOUNDS = BoundsInt(0, 360)
     RAAN_BOUNDS = BoundsInt(0, 360)
@@ -216,7 +216,7 @@ class Orbit:
 
         return cart_vec
 
-    def generate_orbit(self, time_dif:float = 10000, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
+    def generate_orbit(self, time_dif:float, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
         """Calculate the complete state matrix (Cartesian position and velocity) from the current orbital parameters"""
         
         if override_num_points is None:
@@ -228,21 +228,18 @@ class Orbit:
 
         solution = solve_ivp(self._orbit_ode, (0,time_dif), self.current_state, method="RK45", t_eval=time, rtol=rtol, atol=atol)
 
-        # append new time vector to existing, ignoring overlap
-        self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
+        self.time_vector : np.ndarray = solution.t
 
-        # append the transform of the solution to the existing state matrix, ignoring the overlap
-        self.state_matrix : np.ndarray = np.vstack((self.state_matrix, solution.y.T[1:,:]))
+        self.state_matrix : np.ndarray = solution.y.T
 
         self.universal_matrix = self.state_matrix.copy()
         for r in range(len(self.universal_matrix)):
             self.universal_matrix[r,:3] += self.origin
 
-        self.theta_bounds = simplifiy_position_theta(self.theta_bounds)
-
     def __init__(self,
                  central_body : Grav_Body,
                  kepl_params : Kepl_Params|None = None,
+                 initial_prediction_time_s : float = 100000,
                  ):
 
         self.central_body = central_body
@@ -255,13 +252,10 @@ class Orbit:
             if self.kepl_params.ecc >= 1.0:
                 raise ValueError("Warning, orbit must be circular or elliptical at initialization")
 
-        # on init, do all 360 degrees
-        self.theta_bounds = Bounds(self.kepl_params.theta, self.kepl_params.theta+360)
-
         self.current_state = self._kep2cart()
         self.state_matrix = self.current_state.copy()
         self.time_vector = np.zeros(1)
-        self.generate_orbit()
+        self.generate_orbit(time_dif=initial_prediction_time_s)
 
         self.verify_orbit()
 
@@ -276,7 +270,7 @@ class Orbit:
 
     def update_position(self, time_dif : float):
         if time_dif > self.time_vector[-1]:
-            self.generate_orbit(time_dif) # right now this calculates everything again, which works but is inefficient
+            self.generate_orbit(time_dif)
 
         for i in range(len(self.current_state)):
             self.current_state[i] = np.interp(time_dif, self.time_vector, self.state_matrix[:,i])
@@ -416,4 +410,9 @@ Moon = Grav_Body(mass_kg = 73.48e21,
                 )
 
 if __name__ == "__main__":
+    #print(Moon.state_matrix[:,:3])
+    Moon.update_position(1e4)
+    #print()
+    #print()
+    print(Moon.state_matrix[:,:3])
     Moon.plot(0)
