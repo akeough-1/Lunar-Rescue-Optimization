@@ -19,10 +19,10 @@ class Kepl_Params:
 class Orbit:
     NUM_POINTS = 1000
     ECC_BOUNDS = BoundsInt(1, 9)
-    THETA_BOUNDS = BoundsInt(0, 360)
-    RAAN_BOUNDS = BoundsInt(0, 360)
-    INCL_BOUNDS = BoundsInt(0, 90)
-    ARGP_BOUNDS = BoundsInt(0, 360)
+    THETA_BOUNDS = BoundsInt(0, 359)
+    RAAN_BOUNDS = BoundsInt(0, 359)
+    INCL_BOUNDS = BoundsInt(0, 89)
+    ARGP_BOUNDS = BoundsInt(0, 359)
 
     TRACE_PERCENT = 0.2
 
