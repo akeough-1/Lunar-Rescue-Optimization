@@ -100,11 +100,11 @@ class System:
         plt.show()
 
 if __name__ == "__main__":
-    from orbit_calculator import Earth, Moon
+    from orbit_calculator import Earth
 
-    target = Vehicle(10, 5, 0, 0, Orbit(Moon))
-    interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(1e8,0,0,0,0,0)))
+    target = Vehicle(10, 5, 0, 0, Orbit(Earth))
+    interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(1e7,0,0,0,0,0)))
 
-    system = System(interceptor, target, Earth, Moon)
-    system.pass_time(1e6)
-    system.plot_system()
+    system = System(interceptor, target, Earth)
+    system.pass_time(3e6)
+    system.plot_system(traceback_time=1e5)
