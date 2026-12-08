@@ -35,7 +35,7 @@ class Lambert_Solver:
         else:
             return (self.y(z)/self.stumpC(z))**1.5 * (1/2/z*(self.stumpC(z) - 3*self.stumpS(z)/2/self.stumpC(z)) + 3*self.stumpS(z)**2/4/self.stumpC(z)) + self.A/8*(3*self.stumpS(z)/self.stumpC(z)*np.sqrt(self.y(z)) + self.A*np.sqrt(self.stumpC(z)/self.y(z)))
     
-    def __init__(self, mu:float, r1:np.ndarray, r2:np.ndarray, dt:float, prograde:bool=True):
+    def __init__(self, mu:float, r1:np.ndarray, r2:np.ndarray, dt:float, prograde:bool, tol:float, max_iter:int):
         verify_cart_vector(r1)
         verify_cart_vector(r2)
 
@@ -60,18 +60,15 @@ class Lambert_Solver:
         while self.F(z,dt) < 0:
             z += 0.1
 
-        tol = 1e-8
-        nmax = 5000
-
         ratio = 1
         n = 0
-        while (abs(ratio) > tol) and (n <= nmax):
+        while (abs(ratio) > tol) and (n <= max_iter):
             n += 1
             ratio = self.F(z,dt)/self.dFdz(z)
             z -= ratio
 
-        if n >= nmax:
-            raise RuntimeWarning(f"Number of Lambert iterations exceeded ({nmax})")
+        if n >= max_iter:
+            raise RuntimeWarning(f"Number of Lambert iterations exceeded ({max_iter})")
         
         f = 1 - self.y(z)/self.R1
         g = self.A * np.sqrt(self.y(z)/self.mu)
@@ -86,5 +83,5 @@ if __name__ == "__main__":
     r2 = np.array([-14600, 2500, 7000])
     dt = 3600
 
-    sol = Lambert_Solver(MU, r1, r2, dt)
+    sol = Lambert_Solver(MU, r1, r2, dt, prograde=True, tol=1e-8, max_iter=5000)
     print(sol.v1, sol.v2)

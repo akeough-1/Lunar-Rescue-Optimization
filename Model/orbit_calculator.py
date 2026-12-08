@@ -1,4 +1,5 @@
 import numpy as np
+import warnings
 from scipy.integrate import solve_ivp
 from dataclasses import dataclass
 from random import randint
@@ -242,6 +243,8 @@ class Orbit:
                  initial_time : float = 0,
                  ):
 
+        warnings.simplefilter("default", RuntimeWarning)
+
         self.central_body = central_body
         self.origin = self.central_body.current_state[:3] # set origin coordinates for a simple transform
 
@@ -262,10 +265,10 @@ class Orbit:
         path = self.state_history[:,:3]
         for row in path:
             if cart_vector_norm(row) < self.central_body.altitude_bounds.min:
-                raise ValueError("Warning, orbit too low!")
+                warnings.warn("Warning, orbit too low!", RuntimeWarning, stacklevel=3)
 
             if cart_vector_norm(row) > self.central_body.altitude_bounds.max:
-                raise ValueError("Warning, orbit escapes SOI!")
+                warnings.warn("Warning, orbit escapes SOI!", RuntimeWarning, stacklevel=3)
 
     def update_position(self, time_dif : float):
         """Generates the path that the orbit takes to its new location, updates the current position,

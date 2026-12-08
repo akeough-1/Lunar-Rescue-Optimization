@@ -27,6 +27,8 @@ class Vehicle:
 
         self.orbit.current_state[3:] = v2
 
+        print(f"Maneuver dV = [{dV[0]} {dV[1]} {dV[2]}] m/s")
+
 if __name__ == "__main__":
     from orbit_calculator import Earth, Kepl_Params, Moon
 

@@ -3,6 +3,7 @@ import numpy as np
 from helper_functions import Bounds, cart_vector_norm
 from orbit_calculator import Orbit, Kepl_Params, Grav_Body
 from vehicle_handler import Vehicle
+from lambert import Lambert_Solver
 from matplotlib import pyplot as plt
 
 class System:
@@ -20,9 +21,9 @@ class System:
         self.target = target
 
         self.time_elapsed = 0.0
-        self.target_separation = self._calculate_separation()
+        self.target_separation = self.calculate_separation()
 
-    def _calculate_separation(self) -> float:
+    def calculate_separation(self) -> float:
         disp = self.target.orbit.universal_history[-1,:3] - self.interceptor.orbit.universal_history[-1,:3]
         return cart_vector_norm(disp)
 
@@ -38,6 +39,29 @@ class System:
 
         self.interceptor.orbit.update_position(time_dif)
         self.target.orbit.update_position(time_dif)
+
+    def lambert_solver(self, dt:float, tol:float=1e-8, max_iter:int=5000):
+        self.target.orbit.update_position(dt)
+        sol = Lambert_Solver(mu = self.target.orbit.central_body.mu,
+                             r1 = self.interceptor.orbit.current_state[:3],
+                             r2 = self.target.orbit.current_state[:3],
+                             dt = dt,
+                             prograde=True,
+                             tol=tol,
+                             max_iter=max_iter)
+
+        # burn towards predicted target position
+        dV = sol.v1 - self.interceptor.orbit.current_state[3:]
+        self.interceptor.burn(dV)
+        self.interceptor.orbit.update_position(dt)
+
+        # burn to match target velocity
+        dV = self.target.orbit.current_state[3:] - self.interceptor.orbit.current_state[3:]
+        self.interceptor.burn(dV)
+
+        # return the new separation
+        self.target_separation = self.calculate_separation()
+        print(f"Separation after maneuver = {self.target_separation} m")
 
     def plot_system(self, 
                     traceback_time : float = 1e6, 
@@ -102,9 +126,13 @@ class System:
 if __name__ == "__main__":
     from orbit_calculator import Earth
 
+    default_target = Kepl_Params(2e7, 0.5, 45, 45, 45, 45)
     target = Vehicle(10, 5, 0, 0, Orbit(Earth))
-    interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(1e7,0,0,0,0,0)))
+    interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
 
     system = System(interceptor, target, Earth)
-    system.pass_time(3e6)
-    system.plot_system(traceback_time=1e5)
+    system.pass_time(2e6)
+
+    system.lambert_solver(3e5, tol = 1e-8, max_iter=5000)
+    system.pass_time(1e5)
+    system.plot_system(traceback_time=2e4)
