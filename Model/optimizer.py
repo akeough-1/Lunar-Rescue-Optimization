@@ -17,10 +17,13 @@ Case 2:
     Design Vars: wait time
 """
 
+TARGET_ORBIT = Kepl_Params(8e7, 0.8, 35, 13, 87, 69)
+INTERCEPTOR_ORBIT = Kepl_Params(5e7,0,0,0,0,0)
+
 class Lambert_Opt(om.ExplicitComponent):
     def setup(self):
-        self.add_input("wait_time", val=0.0)
-        self.add_input("tof", val=1e5)
+        self.add_input("wait_time", val=1.0)
+        self.add_input("tof", val=1.0)
 
         self.add_output("dV", val=1.0)
         self.add_output("sep", val=1.0)
@@ -33,8 +36,8 @@ class Lambert_Opt(om.ExplicitComponent):
         tof = float(inputs["tof"][0])
 
         try:
-            target = Vehicle(10, 5, 0, 0, Orbit(Earth, Kepl_Params(8e7, 0.5, 45, 45, 45, 45)))
-            interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
+            target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
+            interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, INTERCEPTOR_ORBIT))
         
             system = System(interceptor, target, Earth)
             system.pass_time(wait_time)
@@ -49,11 +52,11 @@ class Lambert_Opt(om.ExplicitComponent):
             outputs["sep"] = 1e8
 
 # Baseline
-target = Vehicle(10, 5, 0, 0, Orbit(Earth, Kepl_Params(8e7, 0.5, 45, 45, 45, 45)))
-interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
+target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
+interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, INTERCEPTOR_ORBIT))
 
 system = System(interceptor, target, Earth)
-    
+system.pass_time(2e6)
 system.lambert_solver(3e5, tol = 1e-8, max_iter=5000)
 system.pass_time(3e5)
 system.plot_system(1e4)
@@ -68,8 +71,8 @@ prob.driver = om.ScipyOptimizeDriver(optimizer="SLSQP", tol=1e-8)
 prob.model.add_design_var("wait_time", lower=0.0, upper=1e7, scaler=1e-5)
 prob.model.add_design_var("tof", lower=1000, upper=1e7, scaler=1e-5)
 
-prob.model.add_objective("dV")
-prob.model.add_constraint("sep", upper=100.0)
+prob.model.add_objective("dV", scaler=1e-3)
+prob.model.add_constraint("sep", upper=100.0, scaler=1e-3)
 
 prob.setup()
 prob.set_val("wait_time", 2e6)
@@ -83,8 +86,8 @@ print(f"wait time = {wait_time_opt} s")
 tof_opt = prob.get_val("tof")[0]
 print(f"tof = {tof_opt} s")
 
-target = Vehicle(10, 5, 0, 0, Orbit(Earth, Kepl_Params(8e7, 0.5, 45, 45, 45, 45)))
-interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
+target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
+interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, INTERCEPTOR_ORBIT))
 
 system = System(interceptor, target, Earth)
 system.pass_time(wait_time_opt)
