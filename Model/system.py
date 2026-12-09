@@ -7,6 +7,7 @@ from lambert import Lambert_Solver
 from matplotlib import pyplot as plt
 
 class System:
+    TIME_TOO_SMALL = 1e-8
 
     def __init__(self,
                  interceptor : Vehicle,
@@ -31,6 +32,9 @@ class System:
         """need a way to update which soi a vehicle is under"""
 
     def pass_time(self, time_dif : float):
+        if time_dif < self.TIME_TOO_SMALL:
+            return
+        
         for body in self.grav_bodies:
             try:
                 body.update_position(time_dif)
@@ -51,17 +55,19 @@ class System:
                              max_iter=max_iter)
 
         # burn towards predicted target position
-        dV = sol.v1 - self.interceptor.orbit.current_state[3:]
-        self.interceptor.burn(dV)
+        dV1 = sol.v1 - self.interceptor.orbit.current_state[3:]
+        self.interceptor.burn(dV1)
         self.interceptor.orbit.update_position(dt)
 
         # burn to match target velocity
-        dV = self.target.orbit.current_state[3:] - self.interceptor.orbit.current_state[3:]
-        self.interceptor.burn(dV)
+        dV2 = self.target.orbit.current_state[3:] - self.interceptor.orbit.current_state[3:]
+        self.interceptor.burn(dV2)
+
+        # return the total dV used
+        self.dV = cart_vector_norm(dV1) + cart_vector_norm(dV2)
 
         # return the new separation
         self.target_separation = self.calculate_separation()
-        print(f"Separation after maneuver = {self.target_separation} m")
 
     def plot_system(self, 
                     traceback_time : float = 1e6, 
@@ -75,7 +81,7 @@ class System:
         ax = fig.add_subplot(projection="3d")
 
         max_coordinate = 0
-        for orb in (target.orbit, interceptor.orbit):
+        for orb in (self.target.orbit, self.interceptor.orbit):
 
             time_elapsed = orb.time_vector[-1] - orb.time_vector[0]
             trace_index = 0
