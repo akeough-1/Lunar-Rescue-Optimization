@@ -133,12 +133,12 @@ if __name__ == "__main__":
     from orbit_calculator import Earth
 
     default_target = Kepl_Params(2e7, 0.5, 45, 45, 45, 45)
-    target = Vehicle(10, 5, 0, 0, Orbit(Earth))
+    target = Vehicle(10, 5, 0, 0, Orbit(Earth, Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
     interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
 
     system = System(interceptor, target, Earth)
-    system.pass_time(2e6)
+    system.pass_time(2.631543e+03)
 
-    system.lambert_solver(3e5, tol = 1e-8, max_iter=5000)
+    system.lambert_solver(2.631543e+03, tol = 1e-8, max_iter=5000)
     system.pass_time(1e5)
     system.plot_system(traceback_time=2e4)

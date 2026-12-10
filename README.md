@@ -49,3 +49,6 @@ in its orbit, extremely long variations in the wait time could have a massive di
 result. For this reason, I have decided to instead pursue a genetic algorithm, which is good at 
 finding global minimums but struggles with many design variables. This seems to be a good fit for 
 this system which has 1-3 design variables anyways. 
+
+### Pymoo
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
