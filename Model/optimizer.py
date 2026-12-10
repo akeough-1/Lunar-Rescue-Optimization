@@ -7,14 +7,21 @@ from vehicle_handler import Vehicle
 from system import System
 """
 Case 1:
-    Objective: dV
+    Objective: Total dV expenditure
     Constraints: separation < 100m
-    Design Vars: wait time, tof
+    Design Vars: wait time, intercept dV
     
 Case 2:
     Objective: total time
     Constraints: dV < 1000m/s, separation < 100m
     Design Vars: wait time
+"""
+
+"""
+Thoughts:
+I need a way to search for the right wait time without including it in the optimizer.
+There are too many local minimums and it's going to get stuck. 
+Genetic Algorithm feels like the lore accurate choice.
 """
 
 TARGET_ORBIT = Kepl_Params(8e7, 0.8, 35, 13, 87, 69)

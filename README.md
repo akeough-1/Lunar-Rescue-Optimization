@@ -38,3 +38,14 @@ Design Variables:
 
 Baseline: first burn sequence that fulfills all constraints
 - it may be too difficult to auto-generate a baseline that fulfills time or fuel constraint
+
+### Strategy
+Initially, a basic finite difference solver was used. However, this problem is riddled with
+local minimums that the solver gravitates to. One way to fix this was to create an initial field 
+by initiating the baseline design at various wait times. Then, choose the best of these baseline 
+designs and optimize it. The problem with this strategy is that it introduces a number of arbitrary
+constraints, such as how far into the future to look. Because the target vehicle can be in any position
+in its orbit, extremely long variations in the wait time could have a massive difference on the final
+result. For this reason, I have decided to instead pursue a genetic algorithm, which is good at 
+finding global minimums but struggles with many design variables. This seems to be a good fit for 
+this system which has 1-3 design variables anyways. 
