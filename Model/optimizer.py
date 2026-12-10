@@ -61,11 +61,12 @@ system.lambert_solver(3e5, tol = 1e-8, max_iter=5000)
 system.pass_time(3e5)
 system.plot_system(1e4)
 
-print(f"initial dV = {system.dV}")
+print(f"initial dV = {system.dV} m/s")
+print(f"wait time = {2e6} s, transfer time = {3e5} s")
 
-model = om.Group()
+prob = om.Problem()
+model = prob.model
 model.add_subsystem("lambert_opt", Lambert_Opt(), promotes=["*"])
-prob = om.Problem(model=model)
 prob.driver = om.ScipyOptimizeDriver(optimizer="SLSQP", tol=1e-8)
 
 prob.model.add_design_var("wait_time", lower=0.0, upper=1e7, scaler=1e-5)
@@ -82,9 +83,10 @@ prob.run_driver()
 dv_opt = prob.get_val("dV")[0]
 print(f"dV = {dv_opt} m/s")
 wait_time_opt = prob.get_val("wait_time")[0]
-print(f"wait time = {wait_time_opt} s")
 tof_opt = prob.get_val("tof")[0]
-print(f"tof = {tof_opt} s")
+print(f"wait time = {wait_time_opt} s, tof = {tof_opt} s")
+sep_opt = prob.get_val("sep")[0]
+print(f"separation = {sep_opt} m")
 
 target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
 interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, INTERCEPTOR_ORBIT))
