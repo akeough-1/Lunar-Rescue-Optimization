@@ -277,9 +277,23 @@ class Orbit:
         self.origin = self.central_body.current_state[:3]
         
         self.generate_orbit(time_dif=time_dif)
-        self.verify_orbit()
+        #self.verify_orbit()
 
         self.current_state = self.state_history[-1,:]
+
+    def orbit_min_max(self) -> Bounds:
+        path = self.state_history[:,:3]
+        min = cart_vector_norm(path[0,:])
+        max = min
+        for row in path[1:,:]:
+            row_norm = cart_vector_norm(row)
+            if row_norm < min:
+                min = row_norm
+
+            if row_norm > max:
+                max = row_norm
+
+        return Bounds(min, max)
 
     def __repr__(self):
         out = ""

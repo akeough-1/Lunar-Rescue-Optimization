@@ -1,5 +1,7 @@
 import numpy as np
 import openmdao.api as om
+from pymoo.operators.sampling.lhs import LHS
+from pymoo.termination.default import DefaultSingleObjectiveTermination
 
 from helper_functions import cart_vector_norm
 from orbit_calculator import Orbit, Kepl_Params, Earth
@@ -33,6 +35,8 @@ class Lambert_Opt(om.ExplicitComponent):
         self.add_input("tof", val=1.0)
 
         self.add_output("dV", val=1.0)
+        self.add_output("orbit_min", val=1.0)
+        self.add_output("orbit_max", val=1.0)
 
     def compute(self, inputs, outputs, discrete_inputs=None, discrete_outputs=None):
         wait_time = float(inputs["wait_time"][0])
@@ -48,9 +52,13 @@ class Lambert_Opt(om.ExplicitComponent):
             system.lambert_solver(tof, tol = 1e-8, max_iter=5000)
 
             outputs["dV"] = system.dV
+            outputs["orbit_min"] = system.orbit_min
+            outputs["orbit_max"] = system.orbit_max
 
         except ValueError:
             outputs["dV"] = 1e6
+            outputs["orbit_min"] = -1e6 
+            outputs["orbit_max"] = 1e6 
 
 # Baseline
 target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
@@ -70,15 +78,23 @@ prob.model.add_subsystem("lambert_opt", Lambert_Opt(), promotes=["*"])
 
 prob.driver = om.pymooDriver()
 prob.driver.options['optimizer'] = 'GA'
+prob.driver.alg_settings['pop_size'] = 50
+prob.driver.alg_settings['sampling'] = LHS()
 
-prob.model.add_design_var("wait_time", lower=0.0, upper=1e7)
-prob.model.add_design_var("tof", lower=1000, upper=1e7)
+prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
+    xtol=1e-5, ftol=1e-4, cvtol=1e-6, period=5, n_max_gen=50
+)
 
-prob.model.add_objective("dV")
+prob.model.add_design_var("wait_time", lower=0.0, upper=1e7, ref=1e6)
+prob.model.add_design_var("tof", lower=1000, upper=1e7, ref=1e6)
+
+prob.model.add_objective("dV", ref=1e3)
+prob.model.add_constraint("orbit_min", lower=0.0, ref=1e6)
+prob.model.add_constraint("orbit_max", upper=0.0, ref=1e6)
 
 prob.setup()
-#prob.set_val("wait_time", 2e6)
-#prob.set_val("tof", 3e5)
+prob.set_val("wait_time", 2e6)
+prob.set_val("tof", 3e5)
 prob.run_driver()
 
 dv_opt = prob.get_val("dV")[0]
@@ -86,8 +102,6 @@ print(f"dV = {dv_opt} m/s")
 wait_time_opt = prob.get_val("wait_time")[0]
 tof_opt = prob.get_val("tof")[0]
 print(f"wait time = {wait_time_opt} s, tof = {tof_opt} s")
-sep_opt = prob.get_val("sep")[0]
-print(f"separation = {sep_opt} m")
 
 target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
 interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, INTERCEPTOR_ORBIT))

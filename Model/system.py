@@ -69,6 +69,11 @@ class System:
         # return the new separation
         self.target_separation = self.calculate_separation()
 
+        # compare orbit to legal parameters
+        bnds = self.interceptor.orbit.orbit_min_max()
+        self.orbit_min = bnds.min - self.interceptor.orbit.central_body.altitude_bounds.min
+        self.orbit_max = bnds.max - self.interceptor.orbit.central_body.altitude_bounds.max
+
     def plot_system(self, 
                     traceback_time : float = 1e6, 
                     fig_num : int = 0, 
