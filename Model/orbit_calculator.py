@@ -3,10 +3,9 @@ import warnings
 from scipy.integrate import solve_ivp
 from dataclasses import dataclass
 from random import randint
-import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
 
-from helper_functions import Bounds, BoundsInt, simplifiy_position_theta, cart_vector_norm, verify_cart_vector
+from helper_functions import Bounds, BoundsInt, cart_vector_norm, verify_cart_vector
 
 @dataclass
 class Kepl_Params:

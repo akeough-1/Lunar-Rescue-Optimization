@@ -39,6 +39,7 @@ class Lambert_Solver:
         verify_cart_vector(r1)
         verify_cart_vector(r2)
 
+        # Note: for simplicity, the gravitational constant of the largest body in the system should be used
         self.mu = mu
 
         self.R1 = cart_vector_norm(r1)

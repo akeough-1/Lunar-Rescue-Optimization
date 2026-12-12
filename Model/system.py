@@ -6,80 +6,114 @@ from vehicle_handler import Vehicle
 from lambert import Lambert_Solver
 from matplotlib import pyplot as plt
 
+"""
+Incoming changes:
+- don't define vehicles in system init, make an add vehicle class
+- define all bodies and their coordinates over time in the system class
+- pass system into the vehicle class orbit
+- live update soi bounds of each body in system class and rank by size
+- in orbit class, for each time step, check smallest soi inside
+"""
+
 class System:
     TIME_TOO_SMALL = 1e-8
 
-    def __init__(self,
-                 interceptor : Vehicle,
-                 target : Vehicle,
-                 *gravitational_bodies : Grav_Body
-                 ):
-        """Class to communicate between system classes and MDO classes"""
+    def __init__(self, *gravitational_bodies : Grav_Body):
+        """Defines the gravitational bodies in an orbital system. Add vehicles using the add_vehicle function."""
 
         self.grav_bodies = gravitational_bodies
 
-        self.interceptor = interceptor
-        self.target = target
+        self.vehicles : dict[str,Vehicle] = dict()
 
         self.time_elapsed = 0.0
-        self.target_separation = self.calculate_separation()
 
-    def calculate_separation(self) -> float:
-        disp = self.target.orbit.universal_history[-1,:3] - self.interceptor.orbit.universal_history[-1,:3]
-        return cart_vector_norm(disp)
+    def add_vehicle(self, vehicle:Vehicle, name:str):
+        """Adds a vehicle object to the system's vehicles dictionary"""
 
-    def _update_soi(self):
-        """need a way to update which soi a vehicle is under"""
+        if name in self.vehicles:
+            raise ValueError(f"Vechicle {name} already used!")
+
+        self.vehicles[name] = vehicle
+
+    def calculate_separation(self, vehicle1:str, vehicle2:str) -> float:
+        """Returns the magnitude of the distance vector between two vehicles, given by their str names"""
+
+        coords1 = self.vehicles[vehicle1].orbit.universal_history[-1,:3]
+        coords2 = self.vehicles[vehicle2].orbit.universal_history[-1,:3]
+        dist = coords1 - coords2
+        return cart_vector_norm(dist)
 
     def pass_time(self, time_dif : float):
+        """Updates the coordinate position of all bodies and orbits in system"""
+
         if time_dif < self.TIME_TOO_SMALL:
             return
         
+        # Just a simple way of updating the orbit unless grav body is central
         for body in self.grav_bodies:
             try:
                 body.update_position(time_dif)
             except AttributeError:
                 pass
 
-        self.interceptor.orbit.update_position(time_dif)
-        self.target.orbit.update_position(time_dif)
+        for key in self.vehicles.keys():
+            self.vehicles[key].orbit.update_position(time_dif)
 
-    def lambert_solver(self, wait_time:float, dt:float, tol:float=1e-8, max_iter:int=5000):
+    def lambert_solver(self, 
+                       vehicle1:str, 
+                       vehicle2:str, 
+                       wait_time:float, 
+                       dt:float, 
+                       tol:float=1e-8, 
+                       max_iter:int=5000) -> float:
+        
+        """Calculates the total impulse required, final separation, and proximity to the allowable orbit 
+        of a rendezvous manuever from vehicle1 to vehicle2. Propogates system time forward to match the 
+        maneuver, so all other entities update as well. Enter the time to wait before the manuever from 
+        the current system time and the amount of time the manuever takes. Optionally enter the tolerance
+        and max iteration count of the Newton solver inside."""
         
         self.pass_time(wait_time)
 
-        self.target.orbit.update_position(dt)
-        sol = Lambert_Solver(mu = self.target.orbit.central_body.mu,
-                             r1 = self.interceptor.orbit.current_state[:3],
-                             r2 = self.target.orbit.current_state[:3],
+        self.vehicles[vehicle2].orbit.update_position(dt)
+        sol = Lambert_Solver(mu = self.vehicles[vehicle2].orbit.central_body.mu,
+                             r1 = self.vehicles[vehicle1].orbit.current_state[:3],
+                             r2 = self.vehicles[vehicle2].orbit.current_state[:3],
                              dt = dt,
                              prograde=True,
                              tol=tol,
                              max_iter=max_iter)
 
         # burn towards predicted target position
-        dV1 = sol.v1 - self.interceptor.orbit.current_state[3:]
-        self.interceptor.burn(dV1)
-        self.interceptor.orbit.update_position(dt)
+        dV1 = sol.v1 - self.vehicles[vehicle1].orbit.current_state[3:]
+        self.vehicles[vehicle1].burn(dV1)
+        self.vehicles[vehicle1].orbit.update_position(dt)
 
         # burn to match target velocity
-        dV2 = self.target.orbit.current_state[3:] - self.interceptor.orbit.current_state[3:]
-        self.interceptor.burn(dV2)
+        dV2 = self.vehicles[vehicle2].orbit.current_state[3:] - self.vehicles[vehicle1].orbit.current_state[3:]
+        self.vehicles[vehicle1].burn(dV2)
 
         # return the total dV used
         self.dV = cart_vector_norm(dV1) + cart_vector_norm(dV2)
 
-        # return the new separation
-        self.target_separation = self.calculate_separation()
-
         # compare orbit to legal parameters
-        bnds = self.interceptor.orbit.orbit_min_max()
-        self.orbit_min = bnds.min - self.interceptor.orbit.central_body.altitude_bounds.min
-        self.orbit_max = bnds.max - self.interceptor.orbit.central_body.altitude_bounds.max
+        bnds = self.vehicles[vehicle1].orbit.orbit_min_max()
+        self.orbit_min = bnds.min - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.min
+        self.orbit_max = bnds.max - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.max
+
+        # return final separation (ideally would be 0)
+        return self.calculate_separation(vehicle1, vehicle2)
 
     def reset(self):
-        self.interceptor.orbit.reset()
-        self.target.orbit.reset()
+        # Just a simple way of reseting the orbit unless grav body is central
+        for body in self.grav_bodies:
+            try:
+                body.reset()
+            except AttributeError:
+                pass
+
+        for key in self.vehicles.keys():
+            self.vehicles[key].orbit.reset()
 
     def plot_system(self, 
                     traceback_time : float = 1e6, 
@@ -93,23 +127,23 @@ class System:
         ax = fig.add_subplot(projection="3d")
 
         max_coordinate = 0
-        for orb in (self.target.orbit, self.interceptor.orbit):
+        for vehicle in self.vehicles.values():
 
-            time_elapsed = orb.time_vector[-1] - orb.time_vector[0]
+            time_elapsed = vehicle.orbit.time_vector[-1] - vehicle.orbit.time_vector[0]
             trace_index = 0
-            while orb.time_vector[trace_index] < time_elapsed - traceback_time:
+            while vehicle.orbit.time_vector[trace_index] < time_elapsed - traceback_time:
                 trace_index += 1
 
-            x = orb.universal_history[:,0]
-            y = orb.universal_history[:,1]
-            z = orb.universal_history[:,2]
+            x = vehicle.orbit.universal_history[:,0]
+            y = vehicle.orbit.universal_history[:,1]
+            z = vehicle.orbit.universal_history[:,2]
 
             temp_max = max(abs(max(x)), abs(min(x)), abs(max(y)), abs(min(y)))
             if temp_max > max_coordinate:
                 max_coordinate = temp_max
 
             # plot current location
-            ax.scatter(orb.current_state[0]+orb.origin[0], orb.current_state[1]+orb.origin[1], orb.current_state[2]+orb.origin[2], color="#000000", s=10)
+            ax.scatter(vehicle.orbit.current_state[0]+vehicle.orbit.origin[0], vehicle.orbit.current_state[1]+vehicle.orbit.origin[1], vehicle.orbit.current_state[2]+vehicle.orbit.origin[2], color="#000000", s=10)
 
             # plot 1 index past trace index so no gap
             ax.plot(x[:trace_index+1], y[:trace_index+1], z[:trace_index+1], color="#4DBEEE")
@@ -144,11 +178,12 @@ class System:
 if __name__ == "__main__":
     from orbit_calculator import Earth
 
-    default_target = Kepl_Params(2e7, 0.5, 45, 45, 45, 45)
     target = Vehicle(10, 5, 0, 0, Orbit(Earth, Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
     interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
 
-    system = System(interceptor, target, Earth)
-    system.lambert_solver(2.631543e+03, 2.631543e+03, tol = 1e-8, max_iter=5000)
+    system = System(Earth)
+    system.add_vehicle(target, "target")
+    system.add_vehicle(interceptor, "interceptor")
+    system.lambert_solver("interceptor", "target", 1e5, 1e5)
     system.pass_time(1e5)
     system.plot_system(traceback_time=2e4)
