@@ -44,7 +44,10 @@ class System:
         self.interceptor.orbit.update_position(time_dif)
         self.target.orbit.update_position(time_dif)
 
-    def lambert_solver(self, dt:float, tol:float=1e-8, max_iter:int=5000):
+    def lambert_solver(self, wait_time:float, dt:float, tol:float=1e-8, max_iter:int=5000):
+        
+        self.pass_time(wait_time)
+
         self.target.orbit.update_position(dt)
         sol = Lambert_Solver(mu = self.target.orbit.central_body.mu,
                              r1 = self.interceptor.orbit.current_state[:3],
@@ -73,6 +76,10 @@ class System:
         bnds = self.interceptor.orbit.orbit_min_max()
         self.orbit_min = bnds.min - self.interceptor.orbit.central_body.altitude_bounds.min
         self.orbit_max = bnds.max - self.interceptor.orbit.central_body.altitude_bounds.max
+
+    def reset(self):
+        self.interceptor.orbit.reset()
+        self.target.orbit.reset()
 
     def plot_system(self, 
                     traceback_time : float = 1e6, 
@@ -142,8 +149,6 @@ if __name__ == "__main__":
     interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
 
     system = System(interceptor, target, Earth)
-    system.pass_time(2.631543e+03)
-
-    system.lambert_solver(2.631543e+03, tol = 1e-8, max_iter=5000)
+    system.lambert_solver(2.631543e+03, 2.631543e+03, tol = 1e-8, max_iter=5000)
     system.pass_time(1e5)
     system.plot_system(traceback_time=2e4)
