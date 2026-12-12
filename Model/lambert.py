@@ -60,6 +60,7 @@ class Lambert_Solver:
         while self.F(z,dt) < 0:
             z += 0.1
 
+        # solve via Newton's method
         ratio = 1
         n = 0
         while (abs(ratio) > tol) and (n <= max_iter):

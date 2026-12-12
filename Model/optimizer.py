@@ -30,7 +30,14 @@ TARGET_ORBIT = Kepl_Params(8e7, 0.8, 35, 13, 87, 69)
 INTERCEPTOR_ORBIT = Kepl_Params(5e7,0,0,0,0,0)
 
 class Lambert_Opt(om.ExplicitComponent):
+    def initialize(self):
+        self.options.declare("interceptor", default=None, types=Vehicle)
+        self.options.declare("target", default=None, types=Vehicle)
+
     def setup(self):
+        self.interceptor : Vehicle = self.options["interceptor"]
+        self.target : Vehicle = self.options["target"]
+
         self.add_input("wait_time", val=1.0)
         self.add_input("tof", val=1.0)
 
@@ -43,13 +50,14 @@ class Lambert_Opt(om.ExplicitComponent):
         tof = float(inputs["tof"][0])
 
         try:
-            target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
-            interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, INTERCEPTOR_ORBIT))
-        
-            system = System(interceptor, target, Earth)
+            self.interceptor.orbit.reset()
+            self.target.orbit.reset()
+            print("reset orbit")
+
+            system = System(self.interceptor, self.target, Earth)
             system.pass_time(wait_time)
         
-            system.lambert_solver(tof, tol = 1e-8, max_iter=5000)
+            system.lambert_solver(tof, tol = 1e-8, max_iter=1000)
 
             outputs["dV"] = system.dV
             outputs["orbit_min"] = system.orbit_min
@@ -74,7 +82,7 @@ print(f"initial dV = {system.dV} m/s")
 print(f"wait time = {2e6} s, transfer time = {3e5} s")
 
 prob = om.Problem()
-prob.model.add_subsystem("lambert_opt", Lambert_Opt(), promotes=["*"])
+prob.model.add_subsystem("lambert_opt", Lambert_Opt(interceptor=interceptor, target=target), promotes=["*"])
 
 prob.driver = om.pymooDriver()
 prob.driver.options['optimizer'] = 'GA'
@@ -103,9 +111,8 @@ wait_time_opt = prob.get_val("wait_time")[0]
 tof_opt = prob.get_val("tof")[0]
 print(f"wait time = {wait_time_opt} s, tof = {tof_opt} s")
 
-target = Vehicle(10, 5, 0, 0, Orbit(Earth, TARGET_ORBIT))
-interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, INTERCEPTOR_ORBIT))
-
+target.orbit.reset()
+interceptor.orbit.reset()
 system = System(interceptor, target, Earth)
 system.pass_time(wait_time_opt)
     

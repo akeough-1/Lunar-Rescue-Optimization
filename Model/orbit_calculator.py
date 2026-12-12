@@ -255,11 +255,8 @@ class Orbit:
             if self.kepl_params.ecc >= 1.0:
                 raise ValueError("Warning, orbit must be circular or elliptical at initialization")
 
-        self.current_state = self._kep2cart()
-        self.state_history = np.zeros((1,len(self.current_state)))
-        self.state_history[-1, :] = self.current_state
-        self.universal_history = self.state_history.copy()
-        self.time_vector = np.array([initial_time])
+        self.initial_time = initial_time
+        self.reset()
 
     def verify_orbit(self):
         path = self.state_history[:,:3]
@@ -294,6 +291,13 @@ class Orbit:
                 max = row_norm
 
         return Bounds(min, max)
+
+    def reset(self):
+        self.current_state = self._kep2cart()
+        self.state_history = np.zeros((1,len(self.current_state)))
+        self.state_history[-1, :] = self.current_state
+        self.universal_history = self.state_history.copy()
+        self.time_vector = np.array([self.initial_time])
 
     def __repr__(self):
         out = ""
