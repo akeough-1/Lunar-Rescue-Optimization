@@ -1,6 +1,6 @@
 import numpy as np
 
-from helper_functions import Bounds, cart_vector_norm
+from helper_functions import cart_vector_norm
 from orbit_calculator import Orbit, Kepl_Params, Grav_Body
 from vehicle_handler import Vehicle
 from lambert import Lambert_Solver
@@ -178,8 +178,8 @@ class System:
 if __name__ == "__main__":
     from orbit_calculator import Earth
 
-    target = Vehicle(10, 5, 0, 0, Orbit(Earth, Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
-    interceptor = Vehicle(10, 5, 10, 0.1, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
+    target = Vehicle(0, Orbit(Earth, Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
+    interceptor = Vehicle(10000, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
 
     system = System(Earth)
     system.add_vehicle(target, "target")
