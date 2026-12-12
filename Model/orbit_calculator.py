@@ -6,6 +6,7 @@ from random import randint
 from mpl_toolkits.mplot3d import Axes3D
 
 from helper_functions import Bounds, BoundsInt, cart_vector_norm, verify_cart_vector
+from system import System
 
 @dataclass
 class Kepl_Params:
@@ -24,7 +25,96 @@ class Orbit:
     INCL_BOUNDS = BoundsInt(0, 89)
     ARGP_BOUNDS = BoundsInt(0, 359)
 
-    TRACE_PERCENT = 0.2
+    def __init__(self,
+                 system : System,
+                 central_body : Grav_Body,
+                 kepl_params : Kepl_Params|None = None,
+                 ):
+        """Make sure to use system.<central_body> for central_body"""
+
+        warnings.simplefilter("default", RuntimeWarning)
+
+        self.system = system
+        
+        self.central_body = central_body
+        self.origin = self.central_body.current_state[:3]
+
+        if kepl_params is None:
+            self.kepl_params = self._generate_random()
+        else:
+            self.kepl_params = kepl_params
+            if self.kepl_params.ecc >= 1.0:
+                raise ValueError("Warning, orbit must be circular or elliptical at initialization")
+
+        self.initial_time = self.system.time_elapsed
+        self.reset()
+
+    def __repr__(self):
+        out = ""
+        for atr in self.__dict__:
+            out += f"{atr} = {getattr(self,atr)}\n"
+        return out
+
+    def reset(self):
+        self.current_state = self._kep2cart()
+        self.state_history = np.zeros((1,len(self.current_state)))
+        self.state_history[-1, :] = self.current_state
+        self.universal_history = self.state_history.copy()
+        self.time_vector = np.array([self.initial_time])
+
+    def update_position(self, time_dif : float):
+        """Generates the path that the orbit takes to its new location, updates the current position,
+        and stores state history"""
+
+        self.origin = self.central_body.current_state[:3]
+        
+        self.generate_orbit(time_dif=time_dif)
+        #self.verify_orbit()
+
+        self.current_state = self.state_history[-1,:]
+        
+    def generate_orbit(self, time_dif:float, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
+        """Calculate the complete state matrix (Cartesian position and velocity) from the current state vector"""
+
+        if override_num_points is None:
+            num_points = self.NUM_POINTS
+        else:
+            num_points = override_num_points
+
+        current_time = self.time_vector[-1]
+        max_step_size = time_dif/num_points
+
+        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), self.current_state, method="RK45", max_step=max_step_size, rtol=rtol, atol=atol)
+
+        self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
+        self.state_history : np.ndarray = np.vstack((self.state_history, solution.y.T[1:,:]))
+
+        self.universal_history = self.state_history.copy()
+        for r in range(len(self.universal_history)):
+            self.universal_history[r,:3] += self.origin
+
+    def verify_orbit(self):
+        path = self.state_history[:,:3]
+        for row in path:
+            if cart_vector_norm(row) < self.central_body.altitude_bounds.min:
+                warnings.warn("Warning, orbit too low!", RuntimeWarning, stacklevel=3)
+
+            if cart_vector_norm(row) > self.central_body.altitude_bounds.max:
+                warnings.warn("Warning, orbit escapes SOI!", RuntimeWarning, stacklevel=3)
+
+    def orbit_min_max(self) -> Bounds:
+        path = self.state_history[:,:3]
+        min = cart_vector_norm(path[0,:])
+        max = min
+        for row in path[1:,:]:
+            row_norm = cart_vector_norm(row)
+            if row_norm < min:
+                min = row_norm
+
+            if row_norm > max:
+                max = row_norm
+
+        return Bounds(min, max)
 
     def _orbit_ode(self, t, state : np.ndarray):
         # one way to burn over time would be to input the accel vector from thrust here
@@ -38,123 +128,7 @@ class Orbit:
 
         return xdot
 
-    def true2mean(self, theta : float) -> float:
-        """Converts the true anomaly (theta, deg) of an orbit to the mean anolmaly (M, rad). Returns mean anomaly"""
-
-        theta_rad = np.deg2rad(theta)
-        ecc = self.kepl_params.ecc
-
-        if ecc == 0:    # circle
-            E = theta_rad
-
-        elif ecc < 1:   # ellipse
-            E = 2*np.atan(np.sqrt((1-ecc)/(1+ecc)) * np.tan(theta_rad/2))
-
-        elif ecc == 1:  # parabola
-            E = np.tan(theta_rad/2)
-
-        else:           # hyperbola
-            E = np.real(2*np.atanh(np.sqrt((ecc-1)/(1+ecc)) * np.tan(theta_rad/2)))
-
-        # correct for negative radians
-        if E < 0:
-            E = E + 2*np.pi
-
-        if ecc < 1:     # circle
-            M = E - ecc*np.sin(E)
-
-        elif ecc == 1:  # parabola
-            M = (E + E**3/3)/2
-
-        else:           # hyperbola
-            M = np.real(ecc*np.sinh(E) - E)
-
-        if M < 0:
-            M += 2*np.pi
-
-        return M
-
-    def mean2true(self, M : float) -> float:
-        """converts the mean anomaly (M, rad) to true anomaly (theta, deg). Returns true anomaly"""
-
-        ecc = self.kepl_params.ecc
-
-        if ecc < 1: # circle
-            if M < np.pi:
-                E0 = M + ecc/2
-            else:
-                E0 = M - ecc/2
-
-            E1 = E0 + 1
-
-            E_res = E0
-            while abs(E1 - E_res) > 1e-4:
-                E_res = E0
-                E1 = E0 - (E0 - ecc*np.sin(E0) - M)/(1 - ecc*np.cos(E0))
-                E0 = E1
-
-            E = E1
-
-        elif ecc == 1: # parabola
-            z = (3*M + np.sqrt(1 + (3*M)**2))**(1/3)
-            E = z - 1/z
-
-        else: # hyperbola
-            E0 = M
-            E1 = E0 + 1
-
-            E_res = E0
-            while abs(E1 - E_res) > 1e-4:
-                E_res = E0
-                E1 = E0 - (ecc*np.sinh(E0) - E0 - M)/(ecc*np.cosh(E0) - 1)
-                E0 = E1
-
-            E = E1
-
-        if ecc == 0:
-            theta_rad = E
-
-        elif ecc < 1:
-            theta_rad = 2*np.atan(np.sqrt((1+ecc)/(1-ecc)) * np.tan(E/2))
-
-        elif ecc == 1:
-            theta_rad = 2*np.atan(E)
-
-        else:
-            theta_rad = 2*np.atan(np.sqrt((1+ecc)/(ecc-1)) * np.tanh(E/2))
-
-        if theta_rad < 0:
-            theta_rad += 2*np.pi
-
-        return np.rad2deg(theta_rad)
-
-    def position2time(self, theta1 : float, theta2 : float) -> float:
-        m1 = self.true2mean(theta1)
-        m2 = self.true2mean(theta2)
-
-        if m1 > m2:
-            dm = 2*np.pi - (m1 - m2)
-            transit_time = np.sqrt(abs(self.kepl_params.a)**3 / self.central_body.mu) * dm
-
-        elif m1 < m2:
-            dm = m2 - m1
-            transit_time = np.sqrt(abs(self.kepl_params.a)**3 / self.central_body.mu) * dm
-
-        else:
-            transit_time = np.sqrt(abs(self.kepl_params.a)**3 * 4*np.pi**2 / self.central_body.mu)
-
-        return transit_time
-
-    def time2position(self, theta1 : float, transit_time : float) -> float:
-        m1 = self.true2mean(theta1)
-        dm = transit_time * np.sqrt(self.central_body.mu / self.kepl_params.a**3)
-
-        m2 = m1 + dm
-        theta2 = self.mean2true(m2)
-
-        return theta2
-
-    def _gen_random(self) -> Kepl_Params:
+    def _generate_random(self) -> Kepl_Params:
         # placeholder values to force loop entry
         ecc = 0.0
         a_range = BoundsInt(min = 0, max = 0)
@@ -214,171 +188,75 @@ class Orbit:
 
         return cart_vec
 
-    def generate_orbit(self, time_dif:float, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
-        """Calculate the complete state matrix (Cartesian position and velocity) from the current orbital parameters"""
-
-        # don't make this predict, make it propagate along the time difference (huge)
-        
-        if override_num_points is None:
-            num_points = self.NUM_POINTS
-        else:
-            num_points = override_num_points
-
-        current_time = self.time_vector[-1]
-        max_step_size = time_dif/num_points
-
-        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), self.current_state, method="RK45", max_step=max_step_size, rtol=rtol, atol=atol)
-
-        self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
-        self.state_history : np.ndarray = np.vstack((self.state_history, solution.y.T[1:,:]))
-
-        self.universal_history = self.state_history.copy()
-        for r in range(len(self.universal_history)):
-            self.universal_history[r,:3] += self.origin
-
-    def __init__(self,
-                 central_body : Grav_Body,
-                 kepl_params : Kepl_Params|None = None,
-                 initial_time : float = 0,
-                 ):
-
-        warnings.simplefilter("default", RuntimeWarning)
-
-        self.central_body = central_body
-        self.origin = self.central_body.current_state[:3] # set origin coordinates for a simple transform
-
-        if kepl_params is None:
-            self.kepl_params = self._gen_random()
-        else:
-            self.kepl_params = kepl_params
-            if self.kepl_params.ecc >= 1.0:
-                raise ValueError("Warning, orbit must be circular or elliptical at initialization")
-
-        self.initial_time = initial_time
-        self.reset()
-
-    def verify_orbit(self):
-        path = self.state_history[:,:3]
-        for row in path:
-            if cart_vector_norm(row) < self.central_body.altitude_bounds.min:
-                warnings.warn("Warning, orbit too low!", RuntimeWarning, stacklevel=3)
-
-            if cart_vector_norm(row) > self.central_body.altitude_bounds.max:
-                warnings.warn("Warning, orbit escapes SOI!", RuntimeWarning, stacklevel=3)
-
-    def update_position(self, time_dif : float):
-        """Generates the path that the orbit takes to its new location, updates the current position,
-        and stores state history"""
-
-        self.origin = self.central_body.current_state[:3]
-        
-        self.generate_orbit(time_dif=time_dif)
-        #self.verify_orbit()
-
-        self.current_state = self.state_history[-1,:]
-
-    def orbit_min_max(self) -> Bounds:
-        path = self.state_history[:,:3]
-        min = cart_vector_norm(path[0,:])
-        max = min
-        for row in path[1:,:]:
-            row_norm = cart_vector_norm(row)
-            if row_norm < min:
-                min = row_norm
-
-            if row_norm > max:
-                max = row_norm
-
-        return Bounds(min, max)
-
-    def reset(self):
-        self.current_state = self._kep2cart()
-        self.state_history = np.zeros((1,len(self.current_state)))
-        self.state_history[-1, :] = self.current_state
-        self.universal_history = self.state_history.copy()
-        self.time_vector = np.array([self.initial_time])
-
-    def __repr__(self):
-        out = ""
-        for atr in self.__dict__:
-            out += f"{atr} = {getattr(self,atr)}\n"
-        return out
+@dataclass
+class Body_Parameters:
+    mass_kg : float
+    radius_km : float
+    grav_parameter_mu_km : float
+    kepl_params : Kepl_Params
+    color : str
+    soi_radius_km : float
+    atmosphere_alt_km : float|None = None
 
 class Grav_Body(Orbit):
     GRAV_CONST = 6.6742e11
     MASS_SUN = 1.989e30
 
-    EARTH_KEPL = Kepl_Params(149.6e9, 0.0167, 0.0, 0.0, 23.45, 0.0)
-    MOON_KEPL = Kepl_Params(384.4e6, 0.0549, 0.0, 0.0, 6.68, 0.0)
-
-    EARTH_COLOR = "#2B39F6"
-    MOON_COLOR = "#B8B8B8"
-
-    def __init__(self,
-                 mass_kg : float,
-                 grav_parameter_mu_km : float,
-                 radius_km : float,
-                 kepl_params : Kepl_Params,
-                 soi_radius_km : float,
-                 color : str,
-                 central_body : Grav_Body|None = None,
-                 atmosphere_alt_km : float|None = None,
+    def __init__(self, 
+                 params : Body_Parameters,
+                 system : System|None = None,
                  ):
 
-        if central_body is not None:
-            super().__init__(central_body=central_body,kepl_params=kepl_params)
+        if system is not None:
+            super().__init__(system=system, central_body=system.grav_bodies[0], kepl_params=params.kepl_params)
 
         else:
             self.current_state = np.zeros(6)
 
-        self.mass = mass_kg
-        self.rad = radius_km*1000
+        self.mass = params.mass_kg
+        self.rad = params.radius_km*1000
 
-        self.mu = grav_parameter_mu_km * 1e9
+        self.mu = params.grav_parameter_mu_km * 1e9
 
-        self.soi = soi_radius_km*1000
+        self.soi = params.soi_radius_km*1000
 
-        if atmosphere_alt_km is None:
+        if params.atmosphere_alt_km is None:
             min = self.rad
         else:
-            min = self.rad + atmosphere_alt_km*1000
+            min = self.rad + params.atmosphere_alt_km*1000
         max = self.soi
 
         self.altitude_bounds = Bounds(min, max)
 
-        self.color = color
+        self.color = params.color
 
-    def plot_body(self, axis : Axes3D):
-        """pass the return of this function directly into ax.plot_surface"""
+    def plot_body(self, axis:Axes3D):
+        """Plots this body onto the given axis"""
 
-        # got this from AI
+        # got most of this function from AI
         u = np.linspace(0, 2*np.pi, 50)
         v = np.linspace(0, np.pi, 50)
 
-        # add offset for universal plot
+        # add offset for universal plot, may just be adding zero if central to system
         x = self.rad * np.outer(np.cos(u), np.sin(v)) + self.current_state[0]
         y = self.rad * np.outer(np.sin(u), np.sin(v)) + self.current_state[1]
         z = self.rad * np.outer(np.ones_like(u), np.cos(v)) + self.current_state[2]
 
         axis.plot_surface(x, y, z, color=self.color, edgecolor="none")
 
-Earth = Grav_Body(mass_kg = 5.974e24,
-                  radius_km = 6378.0,
-                  grav_parameter_mu_km = 398600.0,
-                  kepl_params = Grav_Body.EARTH_KEPL,
-                  color = Grav_Body.EARTH_COLOR,
-                  soi_radius_km = 925000,
-                  atmosphere_alt_km = 100,
-                 )
+EARTH_PARAMETERS = Body_Parameters(mass_kg = 5.974e24,
+                                   radius_km = 6378.0,
+                                   grav_parameter_mu_km = 398600.0,
+                                   kepl_params = Kepl_Params(149.6e9, 0.0167, 0.0, 0.0, 23.45, 0.0),
+                                   color = "#2B39F6",
+                                   soi_radius_km = 925000,
+                                   atmosphere_alt_km = 100,
+                                  )
 
-Moon = Grav_Body(mass_kg = 73.48e21,
-                 radius_km = 1737.0,
-                 grav_parameter_mu_km = 4903,
-                 kepl_params = Grav_Body.MOON_KEPL,
-                 color = Grav_Body.MOON_COLOR,
-                 soi_radius_km = 66200,
-                 central_body = Earth,
-                )
-
-if __name__ == "__main__":
-    pass
+MOON_PARAMETERS = Body_Parameters(mass_kg = 73.48e21,
+                                  radius_km = 1737.0,
+                                  grav_parameter_mu_km = 4903,
+                                  kepl_params = Kepl_Params(384.4e6, 0.0549, 0.0, 0.0, 6.68, 0.0),
+                                  color = "#B8B8B8",
+                                  soi_radius_km = 66200,
+                                 )

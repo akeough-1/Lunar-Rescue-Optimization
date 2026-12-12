@@ -1,10 +1,14 @@
 import numpy as np
 
 from helper_functions import cart_vector_norm
-from orbit_calculator import Orbit, Kepl_Params, Grav_Body
 from vehicle_handler import Vehicle
 from lambert import Lambert_Solver
 from matplotlib import pyplot as plt
+
+# preventing circular imports - only import for type checking
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from orbit_calculator import Grav_Body
 
 """
 Incoming changes:
@@ -18,14 +22,19 @@ Incoming changes:
 class System:
     TIME_TOO_SMALL = 1e-8
 
-    def __init__(self, *gravitational_bodies : Grav_Body):
+    def __init__(self, central_body:Grav_Body):
         """Defines the gravitational bodies in an orbital system. Add vehicles using the add_vehicle function."""
 
-        self.grav_bodies = gravitational_bodies
+        self.grav_bodies = [central_body]
 
         self.vehicles : dict[str,Vehicle] = dict()
 
         self.time_elapsed = 0.0
+
+    def add_grav_body(self, body:Grav_Body):
+        """Adds a gravitational body to the system's grav_bodies list"""
+
+        self.grav_bodies.append(body)
 
     def add_vehicle(self, vehicle:Vehicle, name:str):
         """Adds a vehicle object to the system's vehicles dictionary"""
@@ -43,7 +52,7 @@ class System:
         dist = coords1 - coords2
         return cart_vector_norm(dist)
 
-    def pass_time(self, time_dif : float):
+    def pass_time(self, time_dif:float):
         """Updates the coordinate position of all bodies and orbits in system"""
 
         if time_dif < self.TIME_TOO_SMALL:
@@ -60,12 +69,12 @@ class System:
             self.vehicles[key].orbit.update_position(time_dif)
 
     def lambert_solver(self, 
-                       vehicle1:str, 
-                       vehicle2:str, 
-                       wait_time:float, 
-                       dt:float, 
-                       tol:float=1e-8, 
-                       max_iter:int=5000) -> float:
+                       vehicle1 : str, 
+                       vehicle2 : str, 
+                       wait_time : float, 
+                       dt : float, 
+                       tol : float=1e-8, 
+                       max_iter : int=5000) -> float:
         
         """Calculates the total impulse required, final separation, and proximity to the allowable orbit 
         of a rendezvous manuever from vehicle1 to vehicle2. Propogates system time forward to match the 
@@ -176,14 +185,16 @@ class System:
         plt.show()
 
 if __name__ == "__main__":
-    from orbit_calculator import Earth
+    from orbit_calculator import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
 
-    target = Vehicle(0, Orbit(Earth, Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
-    interceptor = Vehicle(10000, Orbit(Earth, Kepl_Params(5e7,0,0,0,0,0)))
+    system = System(Grav_Body(EARTH_PARAMETERS))
+    system.add_grav_body(Grav_Body(MOON_PARAMETERS, system))
 
-    system = System(Earth)
+    target = Vehicle(0, Orbit(system, system.grav_bodies[1], Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
+    interceptor = Vehicle(10000, Orbit(system, system.grav_bodies[0], Kepl_Params(5e7,0,0,0,0,0)))
+
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    system.lambert_solver("interceptor", "target", 1e5, 1e5)
+    #system.lambert_solver("interceptor", "target", 1e5, 1e5)
     system.pass_time(1e5)
     system.plot_system(traceback_time=2e4)
