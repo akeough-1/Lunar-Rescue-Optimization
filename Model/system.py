@@ -37,35 +37,21 @@ class System:
 
         return xdot
 
-    def _multi_orbit_ode(self, t, state:np.ndarray, num_bodies:int, num_vehicles:int):
-        total_objects = num_bodies + num_vehicles
+    def _multi_orbit_ode(self, t, state:np.ndarray, num_vehicles:int):
+        xdot = np.zeros(6*num_vehicles)
 
-        xdot = np.zeros(6*total_objects)
-
-        # velocities of all objects
-        for n in range(total_objects):
+        for n in range(num_vehicles):
+            # velocity vector
             xdot[(6*n):(6*n+3)] = state[(6*n + 3):(6*n + 6)]
 
-        # acceleration vectors of bodies relative to system central body
-        body_positions : dict[str, np.ndarray] = dict()
-        n = 0
-        for key in self.grav_bodies.keys():
-            r = state[(6*n):(6*n+3)]
-            body_positions[key] = r
-            r_norm = cart_vector_norm(r)
-            xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
-            n += 1
-
-        # acceleration vectors of all vehicles relative to all bodies
-        for v in range(num_vehicles):
-            # central body
+            # central body acceleration
             r = state[(6*n):(6*n+3)]
             r_norm = cart_vector_norm(r)
             xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
 
-            # other bodies
-            for key, body in self.grav_bodies.items():
-                body_r = body_positions[key]
+            # other bodies pull
+            for body in self.grav_bodies.values():
+                body_r = body.get_state(t)
                 body_r_norm = cart_vector_norm(body_r)
                 disp = body_r - r
                 disp_norm = cart_vector_norm(disp)
@@ -105,7 +91,7 @@ class System:
         return cart_vector_norm(dist)
 
     def pass_time(self, time_dif:float, rtol:float = 1e-5, atol:float = 1e-7, predict_vehicle:str|None=None) -> np.ndarray|None:
-        """Updates the coordinate position of all bodies and orbits in system"""
+        """Updates the coordinate position of all vehicles in system"""
 
         if time_dif < 0.0:
             raise ValueError("Time propogation must be forward")
