@@ -1,4 +1,5 @@
 import numpy as np
+from matplotlib import pyplot as plt
 import openmdao.api as om
 from pymoo.operators.sampling.lhs import LHS
 from pymoo.termination.default import DefaultSingleObjectiveTermination
@@ -104,15 +105,15 @@ with open(filename, "w", encoding="utf-8") as res:
 
     prob.driver = om.pymooDriver()
     prob.driver.options['optimizer'] = 'GA'
-    prob.driver.alg_settings['pop_size'] = 40
+    prob.driver.alg_settings['pop_size'] = 50
     prob.driver.alg_settings['sampling'] = LHS()
 
     prob.driver.run_settings['seed'] = 10
     prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
-        xtol=1e-5, ftol=1e-4, cvtol=1e-6, period=5, n_max_gen=25
+        xtol=1e-6, ftol=1e-6, cvtol=1e-6, period=5, n_max_gen=100
     )
 
-    prob.model.add_design_var("wait_time", lower=0.0, upper=1e8, ref=1e7)
+    prob.model.add_design_var("wait_time", lower=0.0, upper=2e4, ref=1e3)
     prob.model.add_design_var("tof", lower=5e5, upper=6e5, ref=1e5)
     prob.model.add_design_var("dV_x", lower=-2e3, upper=4.5e3, ref=1e3)
     prob.model.add_design_var("dV_y", lower=-2e3, upper=4.5e3, ref=1e3)
@@ -145,4 +146,5 @@ print(f"Wait Time = {wait_time_opt} s, TOF = {tof_opt} s")
 sep_opt = prob.get_val("separation")[0]
 print(f"Final Separation = {round(sep_opt/1000,0)} km")
 
-system.plot_system(1e7, 1)
+system.plot_system(1e6, 1)
+plt.show()

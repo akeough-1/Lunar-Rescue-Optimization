@@ -244,7 +244,8 @@ class System:
 
         ax.set_aspect("equal")
         fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
-        plt.show()
+        plt.show(block=False)
+        plt.pause(0.1) 
 
 if __name__ == "__main__":
     from orbit_handler import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
@@ -258,8 +259,9 @@ if __name__ == "__main__":
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
     print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
-    system.plot_system(traceback_time=1e6)
+    system.plot_system(traceback_time=1e6, fig_num=0)
 
     system.reset()
     system.pass_time(1e7)
-    system.plot_system()
+    system.plot_system(fig_num=1)
+    plt.show()
