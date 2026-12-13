@@ -11,6 +11,8 @@ from system import System
 
 TARGET_ORBIT = Kepl_Params(2e6,0,0,0,0,0)
 INTERCEPTOR_ORBIT = Kepl_Params(5e7,0,0,0,0,0)
+RTOL = 1e-5
+ATOL = 1e-7
 
 class Rendezvous_Opt(om.ExplicitComponent):
     def initialize(self):
@@ -33,7 +35,7 @@ class Rendezvous_Opt(om.ExplicitComponent):
 
     def setup_partials(self):
         # maybe this will get rid of that annoying error message
-        pass
+        self.declare_partials("*", "*")
 
     def compute(self, inputs, outputs, discrete_inputs=None, discrete_outputs=None):
         wait_time = float(inputs["wait_time"][0])
@@ -43,9 +45,9 @@ class Rendezvous_Opt(om.ExplicitComponent):
 
         self.system.reset()
 
-        self.system.pass_time(wait_time)
+        self.system.pass_time(wait_time, rtol=RTOL, atol=ATOL)
         self.system.vehicles["interceptor"].burn(dV)
-        self.system.pass_time(tof)
+        self.system.pass_time(tof, rtol=RTOL, atol=ATOL)
         dV2 = self.system.vehicles["target"].orbit.state_history[-1,3:] - self.system.vehicles["interceptor"].orbit.state_history[-1,3:]
         self.system.vehicles["interceptor"].burn(dV2)
 
@@ -67,6 +69,7 @@ class Rendezvous_Opt(om.ExplicitComponent):
         print(f"wait={wait_time}, tof={tof}, dV_x={dV[0]}, dV_y={dV[1]}, dV_z={dV[2]}, dV={dV_out}, separation={sep_out}, min_dist={min_out}, max_dist={max_out}", file=res)
 
 # Baseline
+print("Baseline: ")
 base_wait = 1e6
 base_tof = 5e5
 
@@ -79,11 +82,11 @@ interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,
 system.add_vehicle(target, "target")
 system.add_vehicle(interceptor, "interceptor")
 dV1, sep = system.lambert_solver("interceptor", "target", base_wait, base_tof)
-print(f"Baseline Initial Burn = [{dV1[0]} {dV1[1]} {dV1[2]}] m/s, separation = {round(sep/1e3,0)} km")
-system.plot_system(traceback_time=2e4)
+print(f"Initial Burn = [{dV1[0]} {dV1[1]} {dV1[2]}] m/s, Separation = {round(sep/1e3,0)} km")
+system.plot_system(traceback_time=1e7)
 
-print(f"initial dV = {system.dV} m/s")
-print(f"wait time = {base_wait} s, transfer time = {base_tof} s")
+print(f"dV = {system.dV} m/s")
+print(f"Wait Time = {base_wait} s, Transfer Time = {base_tof} s")
 
 # Optimization
 out_dir = Path(f"{Path(__file__).stem}_out")
@@ -97,11 +100,12 @@ with open(filename, "w", encoding="utf-8") as res:
 
     prob.driver = om.pymooDriver()
     prob.driver.options['optimizer'] = 'GA'
-    prob.driver.alg_settings['pop_size'] = 50
+    prob.driver.alg_settings['pop_size'] = 40
     prob.driver.alg_settings['sampling'] = LHS()
 
+    prob.driver.run_settings['seed'] = 10
     prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
-        xtol=1e-5, ftol=1e-4, cvtol=1e-6, period=5, n_max_gen=1
+        xtol=1e-5, ftol=1e-4, cvtol=1e-6, n_max_gen=25
     )
 
     prob.model.add_design_var("wait_time", lower=0.0, upper=1e8, ref=1e7)
@@ -124,12 +128,17 @@ with open(filename, "w", encoding="utf-8") as res:
 
     prob.run_driver()
 
-dv_opt = prob.get_val("dV")[0]
-print(f"dV = {dv_opt} m/s")
+# Confirmation
+print("Solution: ")
+
+dv_int_opt = np.array([prob.get_val("dV_x")[0], prob.get_val("dV_y")[0], prob.get_val("dV_z")[0]])
+print(f"Intercept Impulse = {dv_int_opt} m/s")
+dV_opt = prob.get_val("dV")[0]
+print(f"Total Impulse = {dV_opt} m/s")
 wait_time_opt = prob.get_val("wait_time")[0]
 tof_opt = prob.get_val("tof")[0]
-print(f"wait time = {wait_time_opt} s, tof = {tof_opt} s")
+print(f"Wait Time = {wait_time_opt} s, TOF = {tof_opt} s")
 sep_opt = prob.get_val("separation")[0]
-print(f"separation = {round(sep_opt/1000,0)} km")
+print(f"Final Separation = {round(sep_opt/1000,0)} km")
 
-# Confirmation
+system.plot_system(1e7, 1)
