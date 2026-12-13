@@ -3,6 +3,7 @@ import openmdao.api as om
 from pymoo.operators.sampling.lhs import LHS
 from pymoo.termination.default import DefaultSingleObjectiveTermination
 from pathlib import Path
+from warnings import filterwarnings
 
 from helper_functions import cart_vector_norm
 from orbit_handler import Orbit, Kepl_Params, Grav_Body, EARTH_PARAMETERS, MOON_PARAMETERS
@@ -13,6 +14,9 @@ TARGET_ORBIT = Kepl_Params(2e6,0,0,0,0,0)
 INTERCEPTOR_ORBIT = Kepl_Params(5e7,0,0,0,0,0)
 RTOL = 1e-5
 ATOL = 1e-7
+
+# Ignore dV warnings from vechicle class
+filterwarnings("ignore")
 
 class Rendezvous_Opt(om.ExplicitComponent):
     def initialize(self):
@@ -34,7 +38,7 @@ class Rendezvous_Opt(om.ExplicitComponent):
         self.add_output("orbit_max", val=1.0)
 
     def setup_partials(self):
-        # maybe this will get rid of that annoying error message
+        # maybe this will get rid of that annoying error message (this function never run in GA)
         self.declare_partials("*", "*")
 
     def compute(self, inputs, outputs, discrete_inputs=None, discrete_outputs=None):
@@ -82,10 +86,10 @@ interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,
 system.add_vehicle(target, "target")
 system.add_vehicle(interceptor, "interceptor")
 dV1, sep = system.lambert_solver("interceptor", "target", base_wait, base_tof)
-print(f"Initial Burn = [{dV1[0]} {dV1[1]} {dV1[2]}] m/s, Separation = {round(sep/1e3,0)} km")
+print(f"Intercept Burn = [{round(dV1[0],0)} {round(dV1[1],0)} {round(dV1[2],0)}] m/s, Separation = {round(sep/1e3,0)} km")
 system.plot_system(traceback_time=1e7)
 
-print(f"dV = {system.dV} m/s")
+print(f"dV = {round(system.dV,2)} m/s")
 print(f"Wait Time = {base_wait} s, Transfer Time = {base_tof} s")
 
 # Optimization
@@ -105,7 +109,7 @@ with open(filename, "w", encoding="utf-8") as res:
 
     prob.driver.run_settings['seed'] = 10
     prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
-        xtol=1e-5, ftol=1e-4, cvtol=1e-6, n_max_gen=25
+        xtol=1e-5, ftol=1e-4, cvtol=1e-6, period=5, n_max_gen=25
     )
 
     prob.model.add_design_var("wait_time", lower=0.0, upper=1e8, ref=1e7)
@@ -115,7 +119,7 @@ with open(filename, "w", encoding="utf-8") as res:
     prob.model.add_design_var("dV_z", lower=-1e3, upper=1e3, ref=1e3)
 
     prob.model.add_objective("dV", ref=1e5)
-    prob.model.add_constraint("separation", upper=1e3, ref=1e5)
+    prob.model.add_constraint("separation", upper=1e3, ref=1e6)
     prob.model.add_constraint("orbit_min", lower=0.0, ref=1e6)
     prob.model.add_constraint("orbit_max", upper=0.0, ref=1e6)
 
