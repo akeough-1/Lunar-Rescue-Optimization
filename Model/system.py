@@ -25,7 +25,10 @@ class System:
     def __init__(self, central_body:Grav_Body):
         """Defines the gravitational bodies in an orbital system. Add vehicles using the add_vehicle function."""
 
-        self.grav_bodies = [central_body]
+        self.grav_bodies : dict[str,Grav_Body] = dict()
+        self.grav_bodies[central_body.name] = central_body
+
+        self.soi_radii = [central_body.soi]
 
         self.vehicles : dict[str,Vehicle] = dict()
 
@@ -34,7 +37,7 @@ class System:
     def add_grav_body(self, body:Grav_Body):
         """Adds a gravitational body to the system's grav_bodies list"""
 
-        self.grav_bodies.append(body)
+        self.grav_bodies[body.name] = body
 
     def add_vehicle(self, vehicle:Vehicle, name:str):
         """Adds a vehicle object to the system's vehicles dictionary"""
@@ -59,14 +62,14 @@ class System:
             return
         
         # Just a simple way of updating the orbit unless grav body is central
-        for body in self.grav_bodies:
+        for body in self.grav_bodies.values():
             try:
                 body.update_position(time_dif)
             except AttributeError:
                 pass
 
-        for key in self.vehicles.keys():
-            self.vehicles[key].orbit.update_position(time_dif)
+        for vehicle in self.vehicles.values():
+            vehicle.orbit.update_position(time_dif)
 
     def lambert_solver(self, 
                        vehicle1 : str, 
@@ -115,14 +118,14 @@ class System:
 
     def reset(self):
         # Just a simple way of reseting the orbit unless grav body is central
-        for body in self.grav_bodies:
+        for body in self.grav_bodies.values():
             try:
                 body.reset()
             except AttributeError:
                 pass
 
-        for key in self.vehicles.keys():
-            self.vehicles[key].orbit.reset()
+        for vehicle in self.vehicles.values():
+            vehicle.orbit.reset()
 
     def plot_system(self, 
                     traceback_time : float = 1e6, 
@@ -160,7 +163,7 @@ class System:
             # plot trace
             ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
 
-        for body in self.grav_bodies:
+        for body in self.grav_bodies.values():
             body.plot_body(ax)
         
         if axes_on == False:
@@ -187,11 +190,11 @@ class System:
 if __name__ == "__main__":
     from orbit_calculator import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
 
-    system = System(Grav_Body(EARTH_PARAMETERS))
-    system.add_grav_body(Grav_Body(MOON_PARAMETERS, system))
+    system = System(Grav_Body("Earth", EARTH_PARAMETERS))
+    system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
-    target = Vehicle(0, Orbit(system, system.grav_bodies[1], Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
-    interceptor = Vehicle(10000, Orbit(system, system.grav_bodies[0], Kepl_Params(5e7,0,0,0,0,0)))
+    target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
+    interceptor = Vehicle(10000, Orbit(system, system.grav_bodies["Earth"], Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")

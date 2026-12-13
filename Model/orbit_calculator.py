@@ -203,12 +203,22 @@ class Grav_Body(Orbit):
     MASS_SUN = 1.989e30
 
     def __init__(self, 
+                 name : str,
                  params : Body_Parameters,
                  system : System|None = None,
+                 central_body : str|None = None,
                  ):
 
+        self.name = name
+
         if system is not None:
-            super().__init__(system=system, central_body=system.grav_bodies[0], kepl_params=params.kepl_params)
+            if central_body is None:
+                raise ValueError("Must input central body name to non-central body")
+
+            if central_body not in system.grav_bodies:
+                raise ValueError(f"Body {central_body} not in system bodies")
+            
+            super().__init__(system=system, central_body=system.grav_bodies[central_body], kepl_params=params.kepl_params)
 
         else:
             self.current_state = np.zeros(6)
