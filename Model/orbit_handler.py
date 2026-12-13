@@ -51,9 +51,9 @@ class Orbit:
             out += f"{atr} = {getattr(self,atr)}\n"
         return out
 
-    def reset(self):
-        self.initial_state = self._kep2cart() + self.central_body.state_history[0]
-        self.state_history = np.zeros((1,len(self.initial_state)))
+    def reset(self, body_mu:float=0):
+        self.initial_state = self._kep2cart(body_mu) + self.central_body.initial_state
+        self.state_history = np.zeros((1,6))
         self.state_history[-1, :] = self.initial_state
 
     def orbit_min_max(self) -> Bounds:
@@ -89,7 +89,7 @@ class Orbit:
 
         return Kepl_Params(a, ecc, theta, raan, incl, argp)
 
-    def _kep2cart(self, theta_override : float|None = None) -> np.ndarray:
+    def _kep2cart(self, body_mu:float=0, theta_override : float|None = None) -> np.ndarray:
         a = self.kepl_params.a
         ecc = self.kepl_params.ecc
         incl = np.deg2rad(self.kepl_params.incl)
@@ -102,7 +102,7 @@ class Orbit:
         else:
             theta = np.deg2rad(theta_override)
 
-        mu = self.central_body.mu
+        mu = self.central_body.mu + body_mu
 
         p = a*(1 - ecc**2)
         r = p/(1 + ecc*np.cos(theta))
@@ -141,7 +141,7 @@ class Body_Parameters:
     atmosphere_alt_km : float|None = None
 
 class Grav_Body(Orbit):
-    GRAV_CONST = 6.6742e11
+    GRAV_CONST = 6.6742e-11
     MASS_SUN = 1.989e30
 
     def __init__(self, 
@@ -152,30 +152,33 @@ class Grav_Body(Orbit):
                  ):
 
         self.name = name
+        self.mass = params.mass_kg
+        self.rad = params.radius_km*1000
+        self.mu = params.grav_parameter_mu_km * 1e9
 
         if system is not None:
             if central_body is None:
                 raise ValueError("Must input central body name to non-central body")
 
             if central_body == system.central_body.name:
-                cntrl = system.central_body
+                self.central_body = system.central_body
 
             elif central_body not in system.grav_bodies:
                 raise ValueError(f"Body {central_body} not in system bodies")
 
             else:
-                cntrl = system.grav_bodies[central_body]
+                self.central_body = system.grav_bodies[central_body]
 
-            super().__init__(system=system, central_body=cntrl, kepl_params=params.kepl_params)
+            self.system = system
+            self.kepl_params = params.kepl_params
+            self.reset(self.mu) # sets initial state and state history
+            self.period = 2*np.pi*np.sqrt(self.kepl_params.a**3 / (self.mu + self.central_body.mu))
+            self.time = np.zeros(0)
 
         else:
             self.system = None
-            self.state_history = np.zeros((1,6))
-
-        self.mass = params.mass_kg
-        self.rad = params.radius_km*1000
-
-        self.mu = params.grav_parameter_mu_km * 1e9
+            self.initial_state = np.zeros(6)
+            self.state_history = np.array([self.initial_state])
 
         self.soi = params.soi_radius_km*1000
 
@@ -188,6 +191,20 @@ class Grav_Body(Orbit):
         self.altitude_bounds = Bounds(min, max)
 
         self.color = params.color
+
+    def get_state(self, time:float) -> np.ndarray:
+        if time < 0:
+            raise ValueError("Cannot input negative time")
+
+        crnt_state = np.zeros(6)
+
+        while time > self.period:
+            time -= self.period
+
+        for col in range(6):
+            crnt_state[col] = np.interp(time, self.time[:], self.state_history[:,col])
+
+        return crnt_state
 
     def plot_body(self, axis:Axes3D):
         """Plots this body onto the given axis"""
