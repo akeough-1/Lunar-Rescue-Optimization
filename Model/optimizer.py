@@ -110,7 +110,7 @@ with open(filename, "w", encoding="utf-8") as res:
 
     prob.driver.run_settings['seed'] = 10
     prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
-        xtol=1e-6, ftol=1e-6, cvtol=1e-6, period=5, n_max_gen=100
+        xtol=1e-6, ftol=0.0, cvtol=0.0, period=40, n_max_gen=500
     )
 
     prob.model.add_design_var("wait_time", lower=0.0, upper=2e4, ref=1e3)
