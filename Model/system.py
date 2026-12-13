@@ -127,8 +127,10 @@ class System:
                 body_r = body_positions[key]
                 body_r_norm = cart_vector_norm(body_r)
                 disp = body_r - r
-                disp_norm = cart_vector_norm(r)
+                disp_norm = cart_vector_norm(disp)
                 xdot[(6*n + 3):(6*n + 6)] = xdot[(6*n + 3):(6*n + 6)] + body.mu * (disp/disp_norm**3 - body_r/body_r_norm**3)
+
+            n += 1
 
         return xdot
 
