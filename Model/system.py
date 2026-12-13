@@ -181,15 +181,9 @@ class System:
         return (dV1, self.calculate_separation(vehicle1, vehicle2))
 
     def reset(self):
-        # Just a simple way of reseting the orbit unless grav body is central
+        self.time = np.zeros(1)
         for vehicle in self.vehicles.values():
             vehicle.reset()
-
-        for body in self.grav_bodies.values():
-            try:
-                body.reset()
-            except AttributeError:
-                pass
 
     def plot_system(self, 
                     traceback_time : float = 1e6, 
@@ -265,3 +259,7 @@ if __name__ == "__main__":
     system.add_vehicle(interceptor, "interceptor")
     print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
     system.plot_system(traceback_time=1e6)
+
+    system.reset()
+    system.pass_time(1e7)
+    system.plot_system()
