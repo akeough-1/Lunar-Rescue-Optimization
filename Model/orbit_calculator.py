@@ -218,5 +218,5 @@ MOON_PARAMETERS = Body_Parameters(mass_kg = 73.48e21,
                                   grav_parameter_mu_km = 4903,
                                   kepl_params = Kepl_Params(384.4e6, 0.0549, 0.0, 0.0, 6.68, 0.0),
                                   color = "#B8B8B8",
-                                  soi_radius_km = 20000, # intentionally much lower due to tidal effect
+                                  soi_radius_km = 30000, # intentionally much lower due to tidal effect
                                  )

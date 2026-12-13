@@ -11,15 +11,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from orbit_calculator import Grav_Body
 
-"""
-Incoming changes:
-- don't define vehicles in system init, make an add vehicle class
-- define all bodies and their coordinates over time in the system class
-- pass system into the vehicle class orbit
-- live update soi bounds of each body in system class and rank by size
-- in orbit class, for each time step, check smallest soi inside
-"""
-
 class System:
     def __init__(self, central_body:Grav_Body):
         """Defines the gravitational bodies in an orbital system. Add vehicles using the add_vehicle function."""
@@ -52,8 +43,14 @@ class System:
         dist = coords1 - coords2
         return cart_vector_norm(dist)
 
-    def pass_time(self, time_dif:float, rtol:float = 1e-5, atol:float = 1e-7):
+    def pass_time(self, time_dif:float, rtol:float = 1e-5, atol:float = 1e-7, predict_vehicle:str|None=None) -> np.ndarray|None:
         """Updates the coordinate position of all bodies and orbits in system"""
+
+        if time_dif < 0.0:
+            raise ValueError("Time propogation must be forward")
+
+        if time_dif == 0.0: 
+            return
 
         current_time = self.time[-1]
 
@@ -78,10 +75,17 @@ class System:
             n += 1
 
         solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", rtol=rtol, atol=atol, args=(num_bodies, num_vehicles))
-        
-        self.time = np.append(self.time, solution.t[1:])
 
         sol = solution.y.T[1:,:] # exclude initial state
+
+        # if this is just for prediction, do not update anyone's state
+        if predict_vehicle is not None:
+            i = list(self.vehicles.keys()).index(predict_vehicle) + num_bodies
+            start = 6*i
+            end = 6*i + 6
+            return sol[-1,start:end]
+
+        self.time = np.append(self.time, solution.t[1:])
         for o_num in range(len(all_orbits)):
             crnt_orbit = all_orbits[o_num]
             start = 6*o_num
@@ -142,22 +146,22 @@ class System:
         
         self.pass_time(wait_time)
 
-        self.vehicles[vehicle2].orbit.update_position(dt)
-        sol = Lambert_Solver(mu = self.vehicles[vehicle2].orbit.central_body.mu,
-                             r1 = self.vehicles[vehicle1].orbit.current_state[:3],
-                             r2 = self.vehicles[vehicle2].orbit.current_state[:3],
+        state2 = self.pass_time(dt, predict_vehicle=vehicle2)
+        sol = Lambert_Solver(mu = self.central_body.mu,
+                             r1 = self.vehicles[vehicle1].orbit.state_history[-1,:3],
+                             r2 = state2[:3],
                              dt = dt,
                              prograde=True,
                              tol=tol,
                              max_iter=max_iter)
 
         # burn towards predicted target position
-        dV1 = sol.v1 - self.vehicles[vehicle1].orbit.current_state[3:]
+        dV1 = sol.v1 - self.vehicles[vehicle1].orbit.state_history[-1,3:]
         self.vehicles[vehicle1].burn(dV1)
-        self.vehicles[vehicle1].orbit.update_position(dt)
+        self.pass_time(dt)
 
         # burn to match target velocity
-        dV2 = self.vehicles[vehicle2].orbit.current_state[3:] - self.vehicles[vehicle1].orbit.current_state[3:]
+        dV2 = self.vehicles[vehicle2].orbit.state_history[-1,3:] - self.vehicles[vehicle1].orbit.state_history[-1,3:]
         self.vehicles[vehicle1].burn(dV2)
 
         # return the total dV used
@@ -249,13 +253,10 @@ if __name__ == "__main__":
     system = System(Grav_Body("Earth", EARTH_PARAMETERS))
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
-    target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
+    target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(3e6,0,0,0,0,0)))
     interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    #system.lambert_solver("interceptor", "target", 1e5, 1e5)
-    system.pass_time(1e6, rtol=1e-6, atol=1e-8)
-    system.vehicles["interceptor"].burn(np.array([0,0,1000]))
-    system.pass_time(1e6, rtol=1e-6, atol=1e-8)
+    system.lambert_solver("interceptor", "target", 1e5, 1e7)
     system.plot_system(traceback_time=2e4)
