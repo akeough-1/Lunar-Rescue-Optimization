@@ -136,7 +136,7 @@ class System:
                        wait_time : float, 
                        dt : float, 
                        tol : float=1e-8, 
-                       max_iter : int=5000) -> float:
+                       max_iter : int=5000) -> tuple[np.ndarray, float]:
         
         """Calculates the total impulse required, final separation, and proximity to the allowable orbit 
         of a rendezvous manuever from vehicle1 to vehicle2. Propogates system time forward to match the 
@@ -173,18 +173,18 @@ class System:
         self.orbit_max = bnds.max - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.max
 
         # return final separation (ideally would be 0)
-        return self.calculate_separation(vehicle1, vehicle2)
+        return (dV1, self.calculate_separation(vehicle1, vehicle2))
 
     def reset(self):
         # Just a simple way of reseting the orbit unless grav body is central
+        for vehicle in self.vehicles.values():
+            vehicle.reset()
+
         for body in self.grav_bodies.values():
             try:
                 body.reset()
             except AttributeError:
                 pass
-
-        for vehicle in self.vehicles.values():
-            vehicle.orbit.reset()
 
     def plot_system(self, 
                     traceback_time : float = 1e6, 
@@ -258,5 +258,5 @@ if __name__ == "__main__":
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    print(system.lambert_solver("interceptor", "target", 0, 4e5))
+    print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
     system.plot_system(traceback_time=2e4)

@@ -29,3 +29,7 @@ class Vehicle:
         v2 = v1 + dV
 
         self.orbit.state_history[-1,3:] = v2
+
+    def reset(self):
+        self.dV_remaining = self.dV_capacity
+        self.orbit.reset()
