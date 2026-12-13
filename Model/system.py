@@ -12,6 +12,8 @@ if TYPE_CHECKING:
     from orbit_handler import Grav_Body
 
 class System:
+    BODY_MIN_NUM_POINTS = 1000
+
     def __init__(self, central_body:Grav_Body):
         """Defines the gravitational bodies in an orbital system. Add vehicles using the add_vehicle function."""
 
@@ -22,10 +24,69 @@ class System:
 
         self.time = np.zeros(1)
 
-    def add_grav_body(self, body:Grav_Body):
-        """Adds a gravitational body to the system's grav_bodies list"""
+    def _single_orbit_ode(self, t, state:np.ndarray, orbit:Grav_Body):
+        xdot = np.zeros(6)
+
+        # velocity
+        xdot[:3] = state[3:]
+
+        # acceleration
+        r = state[:3]
+        r_norm = cart_vector_norm(r)
+        xdot[3:] = -(orbit.mu + orbit.central_body.mu) * r / r_norm**3
+
+        return xdot
+
+    def _multi_orbit_ode(self, t, state:np.ndarray, num_bodies:int, num_vehicles:int):
+        total_objects = num_bodies + num_vehicles
+
+        xdot = np.zeros(6*total_objects)
+
+        # velocities of all objects
+        for n in range(total_objects):
+            xdot[(6*n):(6*n+3)] = state[(6*n + 3):(6*n + 6)]
+
+        # acceleration vectors of bodies relative to system central body
+        body_positions : dict[str, np.ndarray] = dict()
+        n = 0
+        for key in self.grav_bodies.keys():
+            r = state[(6*n):(6*n+3)]
+            body_positions[key] = r
+            r_norm = cart_vector_norm(r)
+            xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
+            n += 1
+
+        # acceleration vectors of all vehicles relative to all bodies
+        for v in range(num_vehicles):
+            # central body
+            r = state[(6*n):(6*n+3)]
+            r_norm = cart_vector_norm(r)
+            xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
+
+            # other bodies
+            for key, body in self.grav_bodies.items():
+                body_r = body_positions[key]
+                body_r_norm = cart_vector_norm(body_r)
+                disp = body_r - r
+                disp_norm = cart_vector_norm(disp)
+                xdot[(6*n + 3):(6*n + 6)] = xdot[(6*n + 3):(6*n + 6)] + body.mu * (disp/disp_norm**3 - body_r/body_r_norm**3)
+
+            n += 1
+
+        return xdot
+    
+    def add_grav_body(self, body:Grav_Body, rtol:float=1e-4, atol:float=1e-5):
+        """Adds a gravitational body to the system's grav_bodies dict and creates a constant state matrix about the entire period"""
 
         self.grav_bodies[body.name] = body
+
+        crnt_time = self.time[-1]
+        period = 2*np.pi*np.sqrt(body.kepl_params.a**3 / body.GRAV_CONST / body.mass)
+        max_step = period/self.BODY_MIN_NUM_POINTS
+        solution = solve_ivp(self._single_orbit_ode, (crnt_time, crnt_time+period), body.initial_state, method="RK45", rtol=rtol, atol=atol, max_step=max_step, args=(body,))
+        
+        body.state_history = solution.y.T
+        body.time = np.array(solution.t)
 
     def add_vehicle(self, vehicle:Vehicle, name:str):
         """Adds a vehicle object to the system's vehicles dictionary"""
@@ -74,7 +135,7 @@ class System:
             initial_state[start:end] = vehicle.orbit.state_history[-1]
             n += 1
 
-        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", rtol=rtol, atol=atol, args=(num_bodies, num_vehicles))
+        solution = solve_ivp(self._multi_orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", rtol=rtol, atol=atol, args=(num_bodies, num_vehicles))
 
         sol = solution.y.T[1:,:] # exclude initial state
 
@@ -92,44 +153,6 @@ class System:
             end = 6*o_num + 6
             crnt_orbit.state_history = np.vstack((crnt_orbit.state_history, sol[:,start:end]))
 
-    def _orbit_ode(self, t, state:np.ndarray, num_bodies:int, num_vehicles:int):
-        total_objects = num_bodies + num_vehicles
-
-        xdot = np.zeros(6*total_objects)
-
-        # velocities of all objects
-        for n in range(total_objects):
-            xdot[(6*n):(6*n+3)] = state[(6*n + 3):(6*n + 6)]
-
-        # acceleration vectors of bodies relative to system central body
-        body_positions : dict[str, np.ndarray] = dict()
-        n = 0
-        for key in self.grav_bodies.keys():
-            r = state[(6*n):(6*n+3)]
-            body_positions[key] = r
-            r_norm = cart_vector_norm(r)
-            xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
-            n += 1
-
-        # acceleration vectors of all vehicles relative to all bodies
-        for v in range(num_vehicles):
-            # central body
-            r = state[(6*n):(6*n+3)]
-            r_norm = cart_vector_norm(r)
-            xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
-
-            # other bodies
-            for key, body in self.grav_bodies.items():
-                body_r = body_positions[key]
-                body_r_norm = cart_vector_norm(body_r)
-                disp = body_r - r
-                disp_norm = cart_vector_norm(disp)
-                xdot[(6*n + 3):(6*n + 6)] = xdot[(6*n + 3):(6*n + 6)] + body.mu * (disp/disp_norm**3 - body_r/body_r_norm**3)
-
-            n += 1
-
-        return xdot
-
     def lambert_solver(self, 
                        vehicle1 : str, 
                        vehicle2 : str, 
@@ -143,10 +166,16 @@ class System:
         maneuver, so all other entities update as well. Enter the time to wait before the manuever from 
         the current system time and the amount of time the manuever takes. Optionally enter the tolerance
         and max iteration count of the Newton solver inside."""
+
+        if dt <= 0:
+            raise ValueError("Time of flight (dt) must be positive")
         
         self.pass_time(wait_time)
 
         state2 = self.pass_time(dt, predict_vehicle=vehicle2)
+        if state2 is None:
+            raise ValueError("target state not found")
+        
         sol = Lambert_Solver(mu = self.central_body.mu,
                              r1 = self.vehicles[vehicle1].orbit.state_history[-1,:3],
                              r2 = state2[:3],
@@ -252,11 +281,15 @@ if __name__ == "__main__":
 
     system = System(Grav_Body("Earth", EARTH_PARAMETERS))
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
-
+    print(len(system.grav_bodies["Moon"].state_history))
+    
+    """
     target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
     interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
-    system.plot_system(traceback_time=2e4)
+    #print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
+    system.pass_time(1e7)
+    system.plot_system(traceback_time=1e7)
+    """
