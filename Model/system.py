@@ -257,7 +257,7 @@ if __name__ == "__main__":
     system = System(Grav_Body("Earth", EARTH_PARAMETERS))
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
-    target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
+    target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
     interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")

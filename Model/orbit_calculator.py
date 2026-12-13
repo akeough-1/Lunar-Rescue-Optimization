@@ -18,7 +18,7 @@ class Kepl_Params:
     theta : float   # true anomaly
 
 class Orbit:
-    ECC_BOUNDS = BoundsInt(1, 9)
+    ECC_BOUNDS = BoundsInt(1, 5)
     THETA_BOUNDS = BoundsInt(0, 359)
     RAAN_BOUNDS = BoundsInt(0, 359)
     INCL_BOUNDS = BoundsInt(0, 89)
@@ -228,5 +228,5 @@ MOON_PARAMETERS = Body_Parameters(mass_kg = 73.48e21,
                                   grav_parameter_mu_km = 4903,
                                   kepl_params = Kepl_Params(384.4e6, 0.0549, 0.0, 0.0, 6.68, 0.0),
                                   color = "#B8B8B8",
-                                  soi_radius_km = 66200,
+                                  soi_radius_km = 20000, # intentionally much lower due to tidal effect
                                  )
