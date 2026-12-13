@@ -18,7 +18,6 @@ class Kepl_Params:
     theta : float   # true anomaly
 
 class Orbit:
-    NUM_POINTS = 1000
     ECC_BOUNDS = BoundsInt(1, 9)
     THETA_BOUNDS = BoundsInt(0, 359)
     RAAN_BOUNDS = BoundsInt(0, 359)
@@ -37,7 +36,6 @@ class Orbit:
         self.system = system
         
         self.central_body = central_body
-        self.origin = self.central_body.current_state[:3]
 
         if kepl_params is None:
             self.kepl_params = self._generate_random()
@@ -46,7 +44,6 @@ class Orbit:
             if self.kepl_params.ecc >= 1.0:
                 raise ValueError("Warning, orbit must be circular or elliptical at initialization")
 
-        self.initial_time = self.system.time_elapsed
         self.reset()
 
     def __repr__(self):
@@ -56,42 +53,10 @@ class Orbit:
         return out
 
     def reset(self):
-        self.current_state = self._kep2cart()
-        self.state_history = np.zeros((1,len(self.current_state)))
-        self.state_history[-1, :] = self.current_state
-        self.universal_history = self.state_history.copy()
-        self.time_vector = np.array([self.initial_time])
+        self.initial_state = self._kep2cart() + self.central_body.state_history[0]
+        self.state_history = np.zeros((1,len(self.initial_state)))
+        self.state_history[-1, :] = self.initial_state
 
-    def update_position(self, time_dif : float):
-        """Generates the path that the orbit takes to its new location, updates the current position,
-        and stores state history"""
-
-        self.origin = self.central_body.current_state[:3]
-        
-        self.generate_orbit(time_dif=time_dif)
-        #self.verify_orbit()
-
-        self.current_state = self.state_history[-1,:]
-        
-    def generate_orbit(self, time_dif:float, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
-        """Calculate the complete state matrix (Cartesian position and velocity) from the current state vector"""
-
-        if override_num_points is None:
-            num_points = self.NUM_POINTS
-        else:
-            num_points = override_num_points
-
-        current_time = self.time_vector[-1]
-        max_step_size = time_dif/num_points
-
-        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), self.current_state, method="RK45", max_step=max_step_size, rtol=rtol, atol=atol)
-
-        self.time_vector : np.ndarray = np.append(self.time_vector, solution.t[1:])
-        self.state_history : np.ndarray = np.vstack((self.state_history, solution.y.T[1:,:]))
-
-        self.universal_history = self.state_history.copy()
-        for r in range(len(self.universal_history)):
-            self.universal_history[r,:3] += self.origin
 
     def verify_orbit(self):
         path = self.state_history[:,:3]
@@ -115,18 +80,6 @@ class Orbit:
                 max = row_norm
 
         return Bounds(min, max)
-
-    def _orbit_ode(self, t, state : np.ndarray):
-        # one way to burn over time would be to input the accel vector from thrust here
-        location = state[:3]
-        verify_cart_vector(location)
-        norm = cart_vector_norm(location)
-
-        xdot = np.zeros(6)
-        xdot[:3] = state[3:]
-        xdot[3:] = -self.central_body.mu*state[:3]/norm**3
-
-        return xdot
 
     def _generate_random(self) -> Kepl_Params:
         # placeholder values to force loop entry
@@ -215,13 +168,20 @@ class Grav_Body(Orbit):
             if central_body is None:
                 raise ValueError("Must input central body name to non-central body")
 
-            if central_body not in system.grav_bodies:
+            if central_body == system.central_body.name:
+                cntrl = system.central_body
+
+            elif central_body not in system.grav_bodies:
                 raise ValueError(f"Body {central_body} not in system bodies")
-            
-            super().__init__(system=system, central_body=system.grav_bodies[central_body], kepl_params=params.kepl_params)
+
+            else:
+                cntrl = system.grav_bodies[central_body]
+
+            super().__init__(system=system, central_body=cntrl, kepl_params=params.kepl_params)
 
         else:
-            self.current_state = np.zeros(6)
+            self.system = None
+            self.state_history = np.zeros((1,6))
 
         self.mass = params.mass_kg
         self.rad = params.radius_km*1000
@@ -248,9 +208,9 @@ class Grav_Body(Orbit):
         v = np.linspace(0, np.pi, 50)
 
         # add offset for universal plot, may just be adding zero if central to system
-        x = self.rad * np.outer(np.cos(u), np.sin(v)) + self.current_state[0]
-        y = self.rad * np.outer(np.sin(u), np.sin(v)) + self.current_state[1]
-        z = self.rad * np.outer(np.ones_like(u), np.cos(v)) + self.current_state[2]
+        x = self.rad * np.outer(np.cos(u), np.sin(v)) + self.state_history[-1,0]
+        y = self.rad * np.outer(np.sin(u), np.sin(v)) + self.state_history[-1,1]
+        z = self.rad * np.outer(np.ones_like(u), np.cos(v)) + self.state_history[-1,2]
 
         axis.plot_surface(x, y, z, color=self.color, edgecolor="none")
 

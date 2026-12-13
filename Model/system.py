@@ -1,9 +1,10 @@
 import numpy as np
 
-from helper_functions import cart_vector_norm
+from helper_functions import cart_vector_norm, verify_cart_vector
 from vehicle_handler import Vehicle
 from lambert import Lambert_Solver
 from matplotlib import pyplot as plt
+from scipy.integrate import solve_ivp
 
 # preventing circular imports - only import for type checking
 from typing import TYPE_CHECKING
@@ -20,19 +21,17 @@ Incoming changes:
 """
 
 class System:
-    TIME_TOO_SMALL = 1e-8
+    NUM_POINTS = 1000
 
     def __init__(self, central_body:Grav_Body):
         """Defines the gravitational bodies in an orbital system. Add vehicles using the add_vehicle function."""
 
+        self.central_body = central_body
         self.grav_bodies : dict[str,Grav_Body] = dict()
-        self.grav_bodies[central_body.name] = central_body
-
-        self.soi_radii = [central_body.soi]
 
         self.vehicles : dict[str,Vehicle] = dict()
 
-        self.time_elapsed = 0.0
+        self.time = np.zeros(1)
 
     def add_grav_body(self, body:Grav_Body):
         """Adds a gravitational body to the system's grav_bodies list"""
@@ -50,26 +49,88 @@ class System:
     def calculate_separation(self, vehicle1:str, vehicle2:str) -> float:
         """Returns the magnitude of the distance vector between two vehicles, given by their str names"""
 
-        coords1 = self.vehicles[vehicle1].orbit.universal_history[-1,:3]
-        coords2 = self.vehicles[vehicle2].orbit.universal_history[-1,:3]
+        coords1 = self.vehicles[vehicle1].orbit.state_history[-1,:3]
+        coords2 = self.vehicles[vehicle2].orbit.state_history[-1,:3]
         dist = coords1 - coords2
         return cart_vector_norm(dist)
 
-    def pass_time(self, time_dif:float):
+    def pass_time(self, time_dif:float, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
         """Updates the coordinate position of all bodies and orbits in system"""
 
-        if time_dif < self.TIME_TOO_SMALL:
-            return
-        
-        # Just a simple way of updating the orbit unless grav body is central
+        if override_num_points is None:
+            num_points = self.NUM_POINTS
+        else:
+            num_points = override_num_points
+
+        current_time = self.time[-1]
+        max_step_size = time_dif/num_points
+
+        num_vehicles = len(self.vehicles)
+        num_bodies = len(self.grav_bodies)
+        all_orbits : list[Orbit] = list(self.grav_bodies.values())
+        for vehicle in self.vehicles.values():
+            all_orbits.append(vehicle.orbit)
+
+        initial_state = np.zeros(6*(num_bodies + num_vehicles))
+        n = 0
         for body in self.grav_bodies.values():
-            try:
-                body.update_position(time_dif)
-            except AttributeError:
-                pass
+            start = 6*n
+            end = 6*n + 6
+            initial_state[start:end] = body.state_history[-1]
+            n += 1
 
         for vehicle in self.vehicles.values():
-            vehicle.orbit.update_position(time_dif)
+            start = 6*n
+            end = 6*n + 6
+            initial_state[start:end] = vehicle.orbit.state_history[-1]
+            n += 1
+
+        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", max_step=max_step_size, rtol=rtol, atol=atol, args=(num_bodies, num_vehicles))
+        
+        self.time = np.append(self.time, solution.t[1:])
+
+        sol = solution.y.T[1:,:] # exclude initial state
+        for o_num in range(len(all_orbits)):
+            crnt_orbit = all_orbits[o_num]
+            start = 6*o_num
+            end = 6*o_num + 6
+            crnt_orbit.state_history = np.vstack((crnt_orbit.state_history, sol[:,start:end]))
+
+    def _orbit_ode(self, t, state:np.ndarray, num_bodies:int, num_vehicles:int):
+        total_objects = num_bodies + num_vehicles
+
+        xdot = np.zeros(6*total_objects)
+
+        # velocities of all objects
+        for n in range(total_objects):
+            xdot[(6*n):(6*n+3)] = state[(6*n + 3):(6*n + 6)]
+
+        # acceleration vectors of bodies relative to system central body
+        body_positions : dict[str, np.ndarray] = dict()
+        n = 0
+        for key in self.grav_bodies.keys():
+            r = state[(6*n):(6*n+3)]
+            body_positions[key] = r
+            r_norm = cart_vector_norm(r)
+            xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
+            n += 1
+
+        # acceleration vectors of all vehicles relative to all bodies
+        for v in range(num_vehicles):
+            # central body
+            r = state[(6*n):(6*n+3)]
+            r_norm = cart_vector_norm(r)
+            xdot[(6*n + 3):(6*n + 6)] = -self.central_body.mu*r/r_norm**3
+
+            # other bodies
+            for key, body in self.grav_bodies.items():
+                body_r = body_positions[key]
+                body_r_norm = cart_vector_norm(body_r)
+                disp = body_r - r
+                disp_norm = cart_vector_norm(r)
+                xdot[(6*n + 3):(6*n + 6)] = xdot[(6*n + 3):(6*n + 6)] + body.mu * (disp/disp_norm**3 - body_r/body_r_norm**3)
+
+        return xdot
 
     def lambert_solver(self, 
                        vehicle1 : str, 
@@ -139,23 +200,23 @@ class System:
         ax = fig.add_subplot(projection="3d")
 
         max_coordinate = 0
+        time_elapsed = self.time[-1] - self.time[0]
         for vehicle in self.vehicles.values():
 
-            time_elapsed = vehicle.orbit.time_vector[-1] - vehicle.orbit.time_vector[0]
             trace_index = 0
-            while vehicle.orbit.time_vector[trace_index] < time_elapsed - traceback_time:
+            while self.time[trace_index] < time_elapsed - traceback_time:
                 trace_index += 1
 
-            x = vehicle.orbit.universal_history[:,0]
-            y = vehicle.orbit.universal_history[:,1]
-            z = vehicle.orbit.universal_history[:,2]
+            x = vehicle.orbit.state_history[:,0]
+            y = vehicle.orbit.state_history[:,1]
+            z = vehicle.orbit.state_history[:,2]
 
             temp_max = max(abs(max(x)), abs(min(x)), abs(max(y)), abs(min(y)))
             if temp_max > max_coordinate:
                 max_coordinate = temp_max
 
             # plot current location
-            ax.scatter(vehicle.orbit.current_state[0]+vehicle.orbit.origin[0], vehicle.orbit.current_state[1]+vehicle.orbit.origin[1], vehicle.orbit.current_state[2]+vehicle.orbit.origin[2], color="#000000", s=10)
+            ax.scatter(vehicle.orbit.state_history[-1,0], vehicle.orbit.state_history[-1,1], vehicle.orbit.state_history[-1,2], color="#000000", s=10)
 
             # plot 1 index past trace index so no gap
             ax.plot(x[:trace_index+1], y[:trace_index+1], z[:trace_index+1], color="#4DBEEE")
@@ -163,6 +224,7 @@ class System:
             # plot trace
             ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
 
+        self.central_body.plot_body(ax)
         for body in self.grav_bodies.values():
             body.plot_body(ax)
         
@@ -194,7 +256,7 @@ if __name__ == "__main__":
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
     target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(8e7, 0.8, 35, 13, 87, 69)))
-    interceptor = Vehicle(10000, Orbit(system, system.grav_bodies["Earth"], Kepl_Params(5e7,0,0,0,0,0)))
+    interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
