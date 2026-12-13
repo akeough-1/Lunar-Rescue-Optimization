@@ -51,7 +51,7 @@ class System:
 
             # other bodies pull
             for body in self.grav_bodies.values():
-                body_r = body.get_state(t)
+                body_r = body.get_state(t)[:3]
                 body_r_norm = cart_vector_norm(body_r)
                 disp = body_r - r
                 disp_norm = cart_vector_norm(disp)
@@ -102,42 +102,32 @@ class System:
         current_time = self.time[-1]
 
         num_vehicles = len(self.vehicles)
-        num_bodies = len(self.grav_bodies)
-        all_orbits : list[Orbit] = list(self.grav_bodies.values())
-        for vehicle in self.vehicles.values():
-            all_orbits.append(vehicle.orbit)
 
-        initial_state = np.zeros(6*(num_bodies + num_vehicles))
+        initial_state = np.zeros(6*num_vehicles)
         n = 0
-        for body in self.grav_bodies.values():
-            start = 6*n
-            end = 6*n + 6
-            initial_state[start:end] = body.state_history[-1]
-            n += 1
-
         for vehicle in self.vehicles.values():
             start = 6*n
             end = 6*n + 6
             initial_state[start:end] = vehicle.orbit.state_history[-1]
             n += 1
 
-        solution = solve_ivp(self._multi_orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", rtol=rtol, atol=atol, args=(num_bodies, num_vehicles))
+        solution = solve_ivp(self._multi_orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", rtol=rtol, atol=atol, args=(num_vehicles,))
 
         sol = solution.y.T[1:,:] # exclude initial state
 
         # if this is just for prediction, do not update anyone's state
         if predict_vehicle is not None:
-            i = list(self.vehicles.keys()).index(predict_vehicle) + num_bodies
+            i = list(self.vehicles.keys()).index(predict_vehicle)
             start = 6*i
             end = 6*i + 6
             return sol[-1,start:end]
 
         self.time = np.append(self.time, solution.t[1:])
-        for o_num in range(len(all_orbits)):
-            crnt_orbit = all_orbits[o_num]
-            start = 6*o_num
-            end = 6*o_num + 6
-            crnt_orbit.state_history = np.vstack((crnt_orbit.state_history, sol[:,start:end]))
+        n = 0
+        for vehicle in self.vehicles.values():
+            start = 6*n
+            end = 6*n + 6
+            vehicle.orbit.state_history = np.vstack((vehicle.orbit.state_history, sol[:,start:end]))
 
     def lambert_solver(self, 
                        vehicle1 : str, 
@@ -267,15 +257,12 @@ if __name__ == "__main__":
 
     system = System(Grav_Body("Earth", EARTH_PARAMETERS))
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
-    print(len(system.grav_bodies["Moon"].state_history))
-    
-    """
+
     target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
     interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
-    system.add_vehicle(interceptor, "interceptor")
+    #system.add_vehicle(interceptor, "interceptor")
     #print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
     system.pass_time(1e7)
-    system.plot_system(traceback_time=1e7)
-    """
+    system.plot_system(traceback_time=1e6)

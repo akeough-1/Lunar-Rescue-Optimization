@@ -202,7 +202,7 @@ class Grav_Body(Orbit):
             time -= self.period
 
         for col in range(6):
-            crnt_state[col] = np.interp(time, self.time[:,col], self.state_history[:,col])
+            crnt_state[col] = np.interp(time, self.time[:], self.state_history[:,col])
 
         return crnt_state
 
