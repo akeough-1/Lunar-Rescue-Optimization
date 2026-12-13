@@ -2,6 +2,7 @@ import numpy as np
 from matplotlib import pyplot as plt
 import openmdao.api as om
 from pymoo.operators.sampling.lhs import LHS
+from pymoo.operators.mutation.pm import PM
 from pymoo.termination.default import DefaultSingleObjectiveTermination
 from pathlib import Path
 from warnings import filterwarnings
@@ -35,8 +36,6 @@ class Rendezvous_Opt(om.ExplicitComponent):
 
         self.add_output("dV", val=1.0)
         self.add_output("separation", val=1.0)
-        self.add_output("orbit_min", val=1.0)
-        self.add_output("orbit_max", val=1.0)
 
     def setup_partials(self):
         # maybe this will get rid of that annoying error message (this function never run in GA)
@@ -46,12 +45,12 @@ class Rendezvous_Opt(om.ExplicitComponent):
         wait_time = float(inputs["wait_time"][0])
         tof = float(inputs["tof"][0])
 
-        dV = np.array([inputs["dV_x"][0], inputs["dV_y"][0], inputs["dV_z"][0]])
+        dV1 = np.array([inputs["dV_x"][0], inputs["dV_y"][0], inputs["dV_z"][0]])
 
         self.system.reset()
 
         self.system.pass_time(wait_time, rtol=RTOL, atol=ATOL)
-        self.system.vehicles["interceptor"].burn(dV)
+        self.system.vehicles["interceptor"].burn(dV1)
         self.system.pass_time(tof, rtol=RTOL, atol=ATOL)
         dV2 = self.system.vehicles["target"].orbit.state_history[-1,3:] - self.system.vehicles["interceptor"].orbit.state_history[-1,3:]
         self.system.vehicles["interceptor"].burn(dV2)
@@ -64,18 +63,11 @@ class Rendezvous_Opt(om.ExplicitComponent):
         dV_out = cart_vector_norm(dV1) + cart_vector_norm(dV2)
         outputs["dV"] = dV_out
 
-        # compare orbit to legal parameters about System central body
-        bnds = self.system.vehicles["interceptor"].orbit.orbit_min_max()
-        min_out = bnds.min - self.system.central_body.altitude_bounds.min
-        max_out = bnds.max - self.system.central_body.altitude_bounds.max
-        outputs["orbit_min"] = min_out
-        outputs["orbit_max"] = max_out
-
-        print(f"wait={wait_time}, tof={tof}, dV_x={dV[0]}, dV_y={dV[1]}, dV_z={dV[2]}, dV={dV_out}, separation={sep_out}, min_dist={min_out}, max_dist={max_out}", file=res)
+        print(f"wait={wait_time}, tof={tof}, dV_x={dV1[0]}, dV_y={dV1[1]}, dV_z={dV1[2]}, dV={dV_out}, separation={sep_out}", file=res)
 
 # Baseline
 print("Baseline: ")
-base_wait = 1e6
+base_wait = 1e2
 base_tof = 5e5
 
 system = System(Grav_Body("Earth", EARTH_PARAMETERS))
@@ -105,12 +97,14 @@ with open(filename, "w", encoding="utf-8") as res:
 
     prob.driver = om.pymooDriver()
     prob.driver.options['optimizer'] = 'GA'
-    prob.driver.alg_settings['pop_size'] = 50
+    prob.driver.alg_settings['pop_size'] = 100
     prob.driver.alg_settings['sampling'] = LHS()
+    prob.driver.alg_settings['mutation'] = PM(prob=1.0, prob_var=0.4, eta=15)
 
     prob.driver.run_settings['seed'] = 10
+    prob.driver.run_settings['verbose'] = True
     prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
-        xtol=1e-6, ftol=0.0, cvtol=0.0, period=40, n_max_gen=500
+        xtol=1e-8, ftol=0.0, cvtol=0.0, period=40, n_max_gen=500
     )
 
     prob.model.add_design_var("wait_time", lower=0.0, upper=2e4, ref=1e3)
@@ -120,9 +114,7 @@ with open(filename, "w", encoding="utf-8") as res:
     prob.model.add_design_var("dV_z", lower=-1e3, upper=1e3, ref=1e3)
 
     prob.model.add_objective("dV", ref=1e5)
-    prob.model.add_constraint("separation", upper=1e3, ref=1e6)
-    prob.model.add_constraint("orbit_min", lower=0.0, ref=1e6)
-    prob.model.add_constraint("orbit_max", upper=0.0, ref=1e6)
+    prob.model.add_constraint("separation", upper=1e3, ref=1e4)
 
     prob.setup()
     prob.set_val("wait_time", base_wait)
