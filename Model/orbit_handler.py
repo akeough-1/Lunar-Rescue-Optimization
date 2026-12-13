@@ -1,11 +1,10 @@
 import numpy as np
 import warnings
-from scipy.integrate import solve_ivp
 from dataclasses import dataclass
 from random import randint
 from mpl_toolkits.mplot3d import Axes3D
 
-from helper_functions import Bounds, BoundsInt, cart_vector_norm, verify_cart_vector
+from helper_functions import Bounds, BoundsInt, cart_vector_norm
 from system import System
 
 @dataclass

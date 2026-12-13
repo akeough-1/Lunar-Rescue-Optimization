@@ -6,7 +6,7 @@ from helper_functions import cart_vector_norm
 # preventing circular imports - only import for type checking
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from orbit_calculator import Orbit
+    from orbit_handler import Orbit
 
 class Vehicle:
     def __init__(self, dV_capacity:float, orbit:Orbit):

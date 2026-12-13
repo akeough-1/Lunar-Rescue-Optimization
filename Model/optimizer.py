@@ -5,7 +5,7 @@ from pymoo.termination.default import DefaultSingleObjectiveTermination
 from pathlib import Path
 
 from helper_functions import cart_vector_norm
-from orbit_calculator import Orbit, Kepl_Params, Earth
+from orbit_handler import Orbit, Kepl_Params, Earth
 from vehicle_handler import Vehicle
 from system import System
 

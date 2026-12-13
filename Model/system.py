@@ -1,6 +1,6 @@
 import numpy as np
 
-from helper_functions import cart_vector_norm, verify_cart_vector
+from helper_functions import cart_vector_norm
 from vehicle_handler import Vehicle
 from lambert import Lambert_Solver
 from matplotlib import pyplot as plt
@@ -9,7 +9,7 @@ from scipy.integrate import solve_ivp
 # preventing circular imports - only import for type checking
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from orbit_calculator import Grav_Body
+    from orbit_handler import Grav_Body
 
 class System:
     def __init__(self, central_body:Grav_Body):
@@ -248,15 +248,15 @@ class System:
         plt.show()
 
 if __name__ == "__main__":
-    from orbit_calculator import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
+    from orbit_handler import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
 
     system = System(Grav_Body("Earth", EARTH_PARAMETERS))
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
-    target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(3e6,0,0,0,0,0)))
+    target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
     interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    system.lambert_solver("interceptor", "target", 1e5, 1e7)
+    print(system.lambert_solver("interceptor", "target", 0, 4e5))
     system.plot_system(traceback_time=2e4)
