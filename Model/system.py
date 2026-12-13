@@ -227,9 +227,9 @@ class System:
             # plot trace
             ax.plot(x[trace_index:], y[trace_index:], z[trace_index:], color="#0072BD")
 
-        self.central_body.plot_body(ax)
+        self.central_body.plot_body(ax, self.time[-1])
         for body in self.grav_bodies.values():
-            body.plot_body(ax)
+            body.plot_body(ax, self.time[-1])
         
         if axes_on == False:
             # plot a little reference surface on the xy plane
@@ -263,6 +263,5 @@ if __name__ == "__main__":
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    #print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
-    system.pass_time(1e7)
+    print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
     system.plot_system(traceback_time=1e6)

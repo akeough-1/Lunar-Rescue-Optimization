@@ -193,6 +193,9 @@ class Grav_Body(Orbit):
         self.color = params.color
 
     def get_state(self, time:float) -> np.ndarray:
+        if self.system is None:
+            return np.zeros(6)
+
         if time < 0:
             raise ValueError("Cannot input negative time")
 
@@ -206,7 +209,7 @@ class Grav_Body(Orbit):
 
         return crnt_state
 
-    def plot_body(self, axis:Axes3D):
+    def plot_body(self, axis:Axes3D, time:float):
         """Plots this body onto the given axis"""
 
         # got most of this function from AI
@@ -214,9 +217,9 @@ class Grav_Body(Orbit):
         v = np.linspace(0, np.pi, 50)
 
         # add offset for universal plot, may just be adding zero if central to system
-        x = self.rad * np.outer(np.cos(u), np.sin(v)) + self.state_history[-1,0]
-        y = self.rad * np.outer(np.sin(u), np.sin(v)) + self.state_history[-1,1]
-        z = self.rad * np.outer(np.ones_like(u), np.cos(v)) + self.state_history[-1,2]
+        x = self.rad * np.outer(np.cos(u), np.sin(v)) + self.get_state(time)[0]
+        y = self.rad * np.outer(np.sin(u), np.sin(v)) + self.get_state(time)[1]
+        z = self.rad * np.outer(np.ones_like(u), np.cos(v)) + self.get_state(time)[2]
 
         axis.plot_surface(x, y, z, color=self.color, edgecolor="none")
 
