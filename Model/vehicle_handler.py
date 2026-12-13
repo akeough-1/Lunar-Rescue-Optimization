@@ -25,7 +25,7 @@ class Vehicle:
 
         self.dV_remaining -= dV_magnitude
 
-        v1 = self.orbit.current_state[3:]
+        v1 = self.orbit.state_history[-1,3:]
         v2 = v1 + dV
 
-        self.orbit.current_state[3:] = v2
+        self.orbit.state_history[-1,3:] = v2

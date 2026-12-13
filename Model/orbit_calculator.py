@@ -57,16 +57,6 @@ class Orbit:
         self.state_history = np.zeros((1,len(self.initial_state)))
         self.state_history[-1, :] = self.initial_state
 
-
-    def verify_orbit(self):
-        path = self.state_history[:,:3]
-        for row in path:
-            if cart_vector_norm(row) < self.central_body.altitude_bounds.min:
-                warnings.warn("Warning, orbit too low!", RuntimeWarning, stacklevel=3)
-
-            if cart_vector_norm(row) > self.central_body.altitude_bounds.max:
-                warnings.warn("Warning, orbit escapes SOI!", RuntimeWarning, stacklevel=3)
-
     def orbit_min_max(self) -> Bounds:
         path = self.state_history[:,:3]
         min = cart_vector_norm(path[0,:])

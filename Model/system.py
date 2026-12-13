@@ -256,4 +256,6 @@ if __name__ == "__main__":
     system.add_vehicle(interceptor, "interceptor")
     #system.lambert_solver("interceptor", "target", 1e5, 1e5)
     system.pass_time(1e6, rtol=1e-6, atol=1e-8)
+    system.vehicles["interceptor"].burn(np.array([0,0,1000]))
+    system.pass_time(1e6, rtol=1e-6, atol=1e-8)
     system.plot_system(traceback_time=2e4)
