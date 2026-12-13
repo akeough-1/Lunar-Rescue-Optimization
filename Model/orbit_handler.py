@@ -51,8 +51,8 @@ class Orbit:
             out += f"{atr} = {getattr(self,atr)}\n"
         return out
 
-    def reset(self):
-        self.initial_state = self._kep2cart() + self.central_body.initial_state
+    def reset(self, body_mu:float=0):
+        self.initial_state = self._kep2cart(body_mu) + self.central_body.initial_state
         self.state_history = np.zeros((1,6))
         self.state_history[-1, :] = self.initial_state
 
@@ -89,7 +89,7 @@ class Orbit:
 
         return Kepl_Params(a, ecc, theta, raan, incl, argp)
 
-    def _kep2cart(self, theta_override : float|None = None) -> np.ndarray:
+    def _kep2cart(self, body_mu:float=0, theta_override : float|None = None) -> np.ndarray:
         a = self.kepl_params.a
         ecc = self.kepl_params.ecc
         incl = np.deg2rad(self.kepl_params.incl)
@@ -102,7 +102,7 @@ class Orbit:
         else:
             theta = np.deg2rad(theta_override)
 
-        mu = self.central_body.mu
+        mu = self.central_body.mu + body_mu
 
         p = a*(1 - ecc**2)
         r = p/(1 + ecc*np.cos(theta))
@@ -171,8 +171,8 @@ class Grav_Body(Orbit):
 
             self.system = system
             self.kepl_params = params.kepl_params
-            self.reset() # sets initial state and state history
-            self.period = 2*np.pi*np.sqrt(self.kepl_params.a**3 / self.GRAV_CONST / self.mass)
+            self.reset(self.mu) # sets initial state and state history
+            self.period = 2*np.pi*np.sqrt(self.kepl_params.a**3 / (self.mu + self.central_body.mu))
             self.time = np.zeros(0)
 
         else:

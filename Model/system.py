@@ -57,19 +57,18 @@ class System:
                 disp_norm = cart_vector_norm(disp)
                 xdot[(6*n + 3):(6*n + 6)] = xdot[(6*n + 3):(6*n + 6)] + body.mu * (disp/disp_norm**3 - body_r/body_r_norm**3)
 
-            n += 1
-
         return xdot
     
     def add_grav_body(self, body:Grav_Body, rtol:float=1e-4, atol:float=1e-5):
         """Adds a gravitational body to the system's grav_bodies dict and creates a constant state matrix about the entire period"""
 
+        if self.time[-1] != 0:
+            raise ValueError("Must add bodies before passing any time")
+
         self.grav_bodies[body.name] = body
 
-        crnt_time = self.time[-1]
-        period = 2*np.pi*np.sqrt(body.kepl_params.a**3 / body.GRAV_CONST / body.mass)
-        max_step = period/self.BODY_MIN_NUM_POINTS
-        solution = solve_ivp(self._single_orbit_ode, (crnt_time, crnt_time+period), body.initial_state, method="RK45", rtol=rtol, atol=atol, max_step=max_step, args=(body,))
+        max_step = body.period/self.BODY_MIN_NUM_POINTS
+        solution = solve_ivp(self._single_orbit_ode, (0, body.period), body.initial_state, method="RK45", rtol=rtol, atol=atol, max_step=max_step, args=(body,))
         
         body.state_history = solution.y.T
         body.time = np.array(solution.t)
@@ -128,6 +127,7 @@ class System:
             start = 6*n
             end = 6*n + 6
             vehicle.orbit.state_history = np.vstack((vehicle.orbit.state_history, sol[:,start:end]))
+            n += 1
 
     def lambert_solver(self, 
                        vehicle1 : str, 
@@ -262,7 +262,7 @@ if __name__ == "__main__":
     interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
-    #system.add_vehicle(interceptor, "interceptor")
+    system.add_vehicle(interceptor, "interceptor")
     #print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
     system.pass_time(1e7)
     system.plot_system(traceback_time=1e6)
