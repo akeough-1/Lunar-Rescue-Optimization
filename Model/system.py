@@ -21,8 +21,6 @@ Incoming changes:
 """
 
 class System:
-    NUM_POINTS = 1000
-
     def __init__(self, central_body:Grav_Body):
         """Defines the gravitational bodies in an orbital system. Add vehicles using the add_vehicle function."""
 
@@ -54,16 +52,10 @@ class System:
         dist = coords1 - coords2
         return cart_vector_norm(dist)
 
-    def pass_time(self, time_dif:float, override_num_points:int|None = None, rtol:float = 1e-5, atol:float = 1e-7):
+    def pass_time(self, time_dif:float, rtol:float = 1e-5, atol:float = 1e-7):
         """Updates the coordinate position of all bodies and orbits in system"""
 
-        if override_num_points is None:
-            num_points = self.NUM_POINTS
-        else:
-            num_points = override_num_points
-
         current_time = self.time[-1]
-        max_step_size = time_dif/num_points
 
         num_vehicles = len(self.vehicles)
         num_bodies = len(self.grav_bodies)
@@ -85,7 +77,7 @@ class System:
             initial_state[start:end] = vehicle.orbit.state_history[-1]
             n += 1
 
-        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", max_step=max_step_size, rtol=rtol, atol=atol, args=(num_bodies, num_vehicles))
+        solution = solve_ivp(self._orbit_ode, (current_time,current_time+time_dif), initial_state, method="RK45", rtol=rtol, atol=atol, args=(num_bodies, num_vehicles))
         
         self.time = np.append(self.time, solution.t[1:])
 
@@ -263,5 +255,5 @@ if __name__ == "__main__":
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
     #system.lambert_solver("interceptor", "target", 1e5, 1e5)
-    system.pass_time(1e5)
+    system.pass_time(1e6, rtol=1e-6, atol=1e-8)
     system.plot_system(traceback_time=2e4)
