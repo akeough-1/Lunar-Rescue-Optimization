@@ -18,52 +18,75 @@ RTOL = 1e-5
 ATOL = 1e-7
 
 # Ignore dV warnings from vechicle class
-filterwarnings("ignore")
+filterwarnings("error", category=RuntimeWarning)
 
-class Rendezvous_Opt(om.ExplicitComponent):
+class LambertComp(om.ExplicitComponent):
+    def initialize(self):
+        self.options.declare("system", default=None, types=System)
+
+    def setup(self):
+        self.add_input("wait_time", val=1.0)
+        self.add_input("tof", val=1.0)
+
+        self.add_output("dV_lambert", val=np.zeros(3))
+
+    def setup_partials(self):
+        self.declare_partials("*", "*")
+
+    def compute(self, inputs, outputs):
+        system: System = self.options["system"]
+        wait_time = float(inputs["wait_time"][0])
+        tof = float(inputs["tof"][0])
+
+        try:
+            dV_lambert, sep = system.lambert_solver("interceptor", "target", wait_time, tof)
+            print(sep)
+        except ValueError:
+            dV_lambert = np.full(3, 1e6)
+
+        outputs["dV_lambert"] = dV_lambert
+
+class PropagateComp(om.ExplicitComponent):
     def initialize(self):
         self.options.declare("system", default=None, types=System)
         self.options.declare("res_file", default=None)
 
     def setup(self):
-        self.system : System = self.options["system"]
-
         self.add_input("wait_time", val=1.0)
         self.add_input("tof", val=1.0)
-        self.add_input("dV_x", val=1.0)
-        self.add_input("dV_y", val=1.0)
-        self.add_input("dV_z", val=1.0)
+        self.add_input("dV_lambert", val=np.zeros(3))
+        self.add_input("dV_adjust", val=np.zeros(3))
 
         self.add_output("dV", val=1.0)
         self.add_output("separation", val=1.0)
 
     def setup_partials(self):
-        # maybe this will get rid of that annoying error message (this function never run in GA)
         self.declare_partials("*", "*")
 
-    def compute(self, inputs, outputs, discrete_inputs=None, discrete_outputs=None):
+    def compute(self, inputs, outputs):
+        system: System = self.options["system"]
         wait_time = float(inputs["wait_time"][0])
         tof = float(inputs["tof"][0])
 
-        dV1 = np.array([inputs["dV_x"][0], inputs["dV_y"][0], inputs["dV_z"][0]])
+        dV1 = inputs["dV_lambert"] + inputs["dV_adjust"]
 
-        self.system.reset()
+        system.reset()
+        system.pass_time(wait_time, rtol=RTOL, atol=ATOL)
+        system.vehicles["interceptor"].burn(dV1)
+        system.pass_time(tof, rtol=RTOL, atol=ATOL)
 
-        self.system.pass_time(wait_time, rtol=RTOL, atol=ATOL)
-        self.system.vehicles["interceptor"].burn(dV1)
-        self.system.pass_time(tof, rtol=RTOL, atol=ATOL)
-        dV2 = self.system.vehicles["target"].orbit.state_history[-1,3:] - self.system.vehicles["interceptor"].orbit.state_history[-1,3:]
-        self.system.vehicles["interceptor"].burn(dV2)
+        dV2 = (system.vehicles["target"].orbit.state_history[-1, 3:] - system.vehicles["interceptor"].orbit.state_history[-1, 3:])
+        system.vehicles["interceptor"].burn(dV2)
 
-        # calculate final separation
-        sep_out = self.system.calculate_separation("interceptor", "target")
-        outputs["separation"] = sep_out
-
-        # calculate total impulse
+        sep_out = system.calculate_separation("interceptor", "target")
         dV_out = cart_vector_norm(dV1) + cart_vector_norm(dV2)
+
+        outputs["separation"] = sep_out
         outputs["dV"] = dV_out
 
-        print(f"wait={wait_time}, tof={tof}, dV_x={dV1[0]}, dV_y={dV1[1]}, dV_z={dV1[2]}, dV={dV_out}, separation={sep_out}", file=self.options["res_file"])
+        res_file = self.options["res_file"]
+        if res_file is not None:
+            print(f"wait={wait_time}, tof={tof}, dV={dV_out}, separation={sep_out}",file=res_file)
 
 # Baseline
 print("Baseline: ")
@@ -94,25 +117,29 @@ filename = out_dir / "residuals.txt"
     
 with open(filename, "w", encoding="utf-8") as res: 
     prob = om.Problem()
-    prob.model.add_subsystem("rendezvous_opt", Rendezvous_Opt(system=system, res_file=res), promotes=["*"])
+
+
+    rendezvous_group = om.Group()
+    rendezvous_group.add_subsystem("lambert", LambertComp(system=system), promotes=["*"])
+    rendezvous_group.add_subsystem("propagate", PropagateComp(system=system, res_file=res), promotes=["*"])
+
+    prob.model.add_subsystem("rendezvous", rendezvous_group, promotes=["*"])
 
     prob.driver = om.pymooDriver()
     prob.driver.options['optimizer'] = 'GA'
     prob.driver.alg_settings['pop_size'] = 100
     prob.driver.alg_settings['sampling'] = LHS()
-    prob.driver.alg_settings['mutation'] = PM(prob=1.0, prob_var=0.4, eta=20)
+    prob.driver.alg_settings['mutation'] = PM(prob=1.0, prob_var=0.4, eta=10)
 
     prob.driver.run_settings['seed'] = 10
     prob.driver.run_settings['verbose'] = True
     prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
-        xtol=1e-8, ftol=0.0, cvtol=0.0, period=40, n_max_gen=500
+        xtol=1e-8, ftol=1e-6, cvtol=0.0, period=40, n_max_gen=50
     )
 
     prob.model.add_design_var("wait_time", lower=0.0, upper=int_period, ref=1e5)
     prob.model.add_design_var("tof", lower=5e5, upper=6e5, ref=1e5)
-    prob.model.add_design_var("dV_x", lower=-2e3, upper=4.5e3, ref=1e3)
-    prob.model.add_design_var("dV_y", lower=-2e3, upper=4.5e3, ref=1e3)
-    prob.model.add_design_var("dV_z", lower=-1e3, upper=1e3, ref=1e3)
+    prob.model.add_design_var("dV_adjust", lower=np.array([-250,-250,-50]), upper=np.array([250,250,50]), ref=np.array([100,100,10]))
 
     prob.model.add_objective("dV", ref=1e3)
     prob.model.add_constraint("separation", upper=1e3, ref=1e3)
@@ -120,17 +147,14 @@ with open(filename, "w", encoding="utf-8") as res:
     prob.setup()
     prob.set_val("wait_time", base_wait)
     prob.set_val("tof", base_tof)
-    prob.set_val("dV_x", dV1[0])
-    prob.set_val("dV_y", dV1[1])
-    prob.set_val("dV_z", dV1[2])
-
+    prob.set_val("dV_adjust", np.zeros(3))
     prob.run_driver()
 
 # Confirmation
 print("Solution: ")
 
-dv_int_opt = np.array([prob.get_val("dV_x")[0], prob.get_val("dV_y")[0], prob.get_val("dV_z")[0]])
-print(f"Intercept Impulse = {dv_int_opt} m/s")
+#dv_int_opt = np.array([prob.get_val("delta_vx")[0], prob.get_val("delta_vy")[0], prob.get_val("delta_vz")[0]])
+#print(f"Intercept Impulse = {dv_int_opt} m/s")
 dV_opt = prob.get_val("dV")[0]
 print(f"Total Impulse = {dV_opt} m/s")
 wait_time_opt = prob.get_val("wait_time")[0]

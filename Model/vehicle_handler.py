@@ -20,8 +20,6 @@ class Vehicle:
 
         # verifies orbit inside vector_norm function
         dV_magnitude = cart_vector_norm(dV)
-        if dV_magnitude > self.dV_remaining:
-            warnings.warn(f"Warning, dV expended!", RuntimeWarning, stacklevel=2)
 
         self.dV_remaining -= dV_magnitude
 
