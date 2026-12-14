@@ -1,0 +1,57 @@
+
+%%% Preamble Requirements %%%
+% \usepackage{geometry}
+% \usepackage{amsfonts}
+% \usepackage{amsmath}
+% \usepackage{amssymb}
+% \usepackage{tikz}
+
+% Optional packages such as sfmath set through python interface
+% \usepackage{sfmath}
+
+% \usetikzlibrary{arrows,chains,positioning,scopes,shapes.geometric,shapes.misc,shadows}
+
+%%% End Preamble Requirements %%%
+
+\input{"C:/Users/Anderson/GitHub/Lunar-Rescue-Optimization/.venv/Lib/site-packages/pyxdsm/diagram_styles"}
+\begin{tikzpicture}
+
+\matrix[MatrixSetup]{
+%Row 0
+\node [DataIO] (output_Propogator) {$t_{wait}, tof$};&
+\node [DataIO] (output_Lambert) {$tof$};&
+&
+\\
+%Row 1
+\node [Function] (Propogator) {$Orbit Propogator$};&
+\node [DataInter] (Propogator-Lambert) {$r_1, r_2$};&
+&
+\node [DataIO] (right_output_Propogator) {$alt_{min}$};\\
+%Row 2
+&
+\node [Function] (Lambert) {$Lambert Solver$};&
+&
+\node [DataIO] (right_output_Lambert) {$dV$};\\
+%Row 3
+&
+&
+&
+\\
+};
+
+% XDSM process chains
+
+
+\begin{pgfonlayer}{data}
+\path
+% Horizontal edges
+(Propogator) edge [DataLine] (Propogator-Lambert)
+(Propogator) edge [DataLine] (right_output_Propogator)
+(Lambert) edge [DataLine] (right_output_Lambert)
+% Vertical edges
+(Propogator-Lambert) edge [DataLine] (Lambert)
+(Propogator) edge [DataLine] (output_Propogator)
+(Lambert) edge [DataLine] (output_Lambert);
+\end{pgfonlayer}
+
+\end{tikzpicture}

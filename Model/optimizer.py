@@ -26,11 +26,6 @@ class Lambert_Opt(om.ExplicitComponent):
 
         self.add_output("dV", val=1.0)
         self.add_output("orbit_min", val=1.0)
-        self.add_output("orbit_max", val=1.0)
-
-        # not used for optimization
-        self.add_output("dV1", val=np.zeros(3))
-        self.add_output("dV2", val=np.zeros(3))
 
     def setup_partials(self):
         self.declare_partials("*", "*")
@@ -41,18 +36,14 @@ class Lambert_Opt(om.ExplicitComponent):
 
         try:
             self.system.reset()
-            dV1, dV2, min, max = system.lambert_solver("interceptor", "target", wait_time, tof, tol=LAMBERT_TOL, max_iter=LAMBERT_MAX_ITER)
+            system.lambert_solver("interceptor", "target", wait_time, tof, tol=LAMBERT_TOL, max_iter=LAMBERT_MAX_ITER)
 
             outputs["dV"] = system.dV
-            outputs["orbit_min"] = min
-            outputs["orbit_max"] = max
-            outputs["dV1"] = dV1
-            outputs["dV2"] = dV2
+            outputs["orbit_min"] = system.orbit_min
 
         except ValueError:
             outputs["dV"] = 1e6
-            outputs["orbit_min"] = -1e6 
-            outputs["orbit_max"] = 1e6 
+            outputs["orbit_min"] = -1e6
 
 # Baseline
 print("Baseline: ")
@@ -92,7 +83,6 @@ prob.model.add_design_var("tof", lower=1e3, upper=2e5, ref=1e4)
 
 prob.model.add_objective("dV", ref=1e3)
 prob.model.add_constraint("orbit_min", lower=0.0, ref=1e5)
-prob.model.add_constraint("orbit_max", upper=0.0, ref=1e5)
 
 prob.setup()
 prob.set_val("wait_time", base_wait)
@@ -108,13 +98,11 @@ wait_time_opt = prob.get_val("wait_time")[0]
 tof_opt = prob.get_val("tof")[0]
 print(f"wait time = {wait_time_opt} s, tof = {tof_opt} s")
 
-dV1_opt = prob.get_val("dV1")
-dV2_opt = prob.get_val("dV2")
-
 system.reset()
 system.pass_time(wait_time_opt)
-system.vehicles["interceptor"].burn(dV1_opt)
+system.vehicles["interceptor"].burn(system.dV1)
 system.pass_time(tof_opt)
+system.vehicles["interceptor"].burn(system.dV2)
 system.plot_system(1e4, fig_num=2)
 
 plt.show()
