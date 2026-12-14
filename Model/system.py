@@ -164,7 +164,6 @@ class System:
         self.dV1 = sol.v1 - self.vehicles[vehicle1].orbit.state_history[-1,3:]
         self.vehicles[vehicle1].burn(self.dV1)
         self.pass_time(dt)
-        print(self.dV1)
 
         # burn to match target velocity
         self.dV2 = self.vehicles[vehicle2].orbit.state_history[-1,3:] - self.vehicles[vehicle1].orbit.state_history[-1,3:]
