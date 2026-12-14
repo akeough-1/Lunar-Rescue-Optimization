@@ -1,15 +1,16 @@
 \documentclass{article}
 \usepackage{graphicx}
 
-% XDSM diagram created with pyXDSM 2.3.2.
+% packages for XDSM diagram
 \usepackage{geometry}
 \usepackage{amsfonts}
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{tikz}
-
-% Optional packages such as sfmath set through python interface
 \usepackage{sfmath}
+
+\usepackage{xurl}
+\usepackage{hyperref}
 
 % Define the set of TikZ packages to be included in the architecture diagram document
 \usetikzlibrary{arrows,chains,positioning,scopes,shapes.geometric,shapes.misc,shadows}
@@ -26,10 +27,16 @@
 
 \section{Introduction}
 
+The code for this project can be found at \url{https://github.com/akeough-1/Lunar-Rescue-Optimization.git}
 
 \subsection{Background}
 % Discuss why I am doing this project
 
+\subsection{Original Scope}
+
+\subsection{Reduced Scope}
+
+Both target and interceptor are in orbit of the Moon, interceptor can wait until both orbits are in the right spot and then intercept burn and rendezvous burn.
 
 \subsection{Literature Review}
 % Describe what I got from similar studies and mention ones I didn't get anything from too
@@ -39,11 +46,9 @@
 % table of optimization formulation
 % design structure matrix
 
-\subsection{Original Scope}
-
-\subsection{Reduced Scope}
-
 \subsection{Baseline Design}
+
+The baseline design is randomly generated each program initialization, but uses constant values for the design variables. As such, the solution requires a high impulse. One issue with this approach is that the baseline solution may violate produce an infeasible design, where the rendezvous path travels through the central orbital body. This problem was a major influence on both the optimization parameters and techniques.
 
 \subsection{Optimization Parameters}
 
@@ -54,7 +59,9 @@
     \label{fig:xdsm}
 \end{figure}
 
-\subsection{Optimization Strategies}
+\subsection{Optimization Strategies} \label{sec:strategies}
+% describe why the GA is good for this
+% briefly describe Newton's method convergence in Lambert solver
 
 \section{Optimized Design}
 % performance comparison with baseline in a table
