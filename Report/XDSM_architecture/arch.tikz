@@ -18,21 +18,31 @@
 
 \matrix[MatrixSetup]{
 %Row 0
-\node [DataIO] (output_Propogator) {$t_{wait}, tof$};&
+\node [DataIO] (output_Orbit) {$t_{wait}, tof$};&
 \node [DataIO] (output_Lambert) {$tof$};&
+&
 &
 \\
 %Row 1
-\node [Function] (Propogator) {$Orbit Propogator$};&
-\node [DataInter] (Propogator-Lambert) {$r_1, r_2$};&
+\node [Function] (Orbit) {$Orbit Propogator$};&
+\node [DataInter] (Orbit-Lambert) {$r_1, r_2$};&
+\node [DataInter] (Orbit-Burn) {$r_1, r_2$};&
 &
-\node [DataIO] (right_output_Propogator) {$alt_{min}$};\\
+\\
 %Row 2
 &
-\node [Function] (Lambert) {$Lambert Solver$};&
+\node [Optimization] (Lambert) {$Lambert Solver$};&
+\node [DataInter] (Lambert-Burn) {$dV$};&
 &
 \node [DataIO] (right_output_Lambert) {$dV$};\\
 %Row 3
+&
+&
+\node [Function] (Burn) {$Burn Propogator$};&
+&
+\node [DataIO] (right_output_Burn) {$alt_{min}$};\\
+%Row 4
+&
 &
 &
 &
@@ -45,12 +55,16 @@
 \begin{pgfonlayer}{data}
 \path
 % Horizontal edges
-(Propogator) edge [DataLine] (Propogator-Lambert)
-(Propogator) edge [DataLine] (right_output_Propogator)
+(Orbit) edge [DataLine] (Orbit-Lambert)
+(Orbit) edge [DataLine] (Orbit-Burn)
+(Lambert) edge [DataLine] (Lambert-Burn)
 (Lambert) edge [DataLine] (right_output_Lambert)
+(Burn) edge [DataLine] (right_output_Burn)
 % Vertical edges
-(Propogator-Lambert) edge [DataLine] (Lambert)
-(Propogator) edge [DataLine] (output_Propogator)
+(Orbit-Lambert) edge [DataLine] (Lambert)
+(Orbit-Burn) edge [DataLine] (Burn)
+(Lambert-Burn) edge [DataLine] (Burn)
+(Orbit) edge [DataLine] (output_Orbit)
 (Lambert) edge [DataLine] (output_Lambert);
 \end{pgfonlayer}
 

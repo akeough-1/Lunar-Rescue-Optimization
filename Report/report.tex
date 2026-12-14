@@ -1,5 +1,6 @@
 \documentclass{article}
 \usepackage{graphicx}
+\usepackage{float}
 
 % packages for XDSM diagram
 \usepackage{geometry}
@@ -27,14 +28,24 @@
 
 \section{Introduction}
 
-The code for this project can be found at \url{https://github.com/akeough-1/Lunar-Rescue-Optimization.git}
+The code for this project can be found at \url{https://github.com/akeough-1/Lunar-Rescue-Optimization.git}. Installation instructions can be found in the \verb|README|.
 
 \subsection{Background}
 % Discuss why I am doing this project
 
-\subsection{Original Scope}
+\subsection{Definitions}
+\begin{enumerate}
+    \item intercept burn/maneuver
+    \item rendezvous burn/maneuver
+    \item Lambert's problem
+    \item impulse/dV
+    \item state vector [x,y,z,vx,vy,vz]
+    \item interceptor vs target
+\end{enumerate}
 
-\subsection{Reduced Scope}
+\subsection{Original Scope} \label{sec:full scope}
+
+\subsection{Reduced Scope} \label{sec:limited scope}
 
 Both target and interceptor are in orbit of the Moon, interceptor can wait until both orbits are in the right spot and then intercept burn and rendezvous burn.
 
@@ -70,9 +81,15 @@ The baseline design is randomly generated each program initialization, but uses 
 
 \subsection{Optimization Parameters}
 
-\begin{figure}[htbp]
+In the limited scope optimization problem described in \ref{sec:limited scope}, only two design variables are needed: the time to wait before performing the interception maneuver ($t_{wait}$) and the time between the intercept burn and rendezvous burn (time of flight, $tof$). The initial states of both the target and the interceptor are constant and do not change during the optimization. 
+
+To begin the optimization, the inital states, along with the baseline $t_{wait}$ and $tof$ are passed into an orbit propogation function. This function plots the position of both crafts from $t_0$ to $t_{wait}$ and then predicts the state of the target after $tof$. From these states, the function outputs the location of the interceptor after $t_{wait}$, $r_1$, and the location of the target after $t_{wait}$ and $tof$, $r_2$. 
+
+The Lambert solving funciton takes the intercept and target locations, $r_1$ and $r_2$, and the time in between, $tof$ and computes the total impulse required to rendezvous. 
+
+\begin{figure}[H]
     \centering
-    \input{XDSM_architecture/arch.tikz}
+    \includegraphics[width=0.8\textwidth]{XDSM_architecture/arch.pdf}
     \caption{XDSM diagram of the optimizer.}
     \label{fig:xdsm}
 \end{figure}
@@ -80,6 +97,8 @@ The baseline design is randomly generated each program initialization, but uses 
 \subsection{Optimization Strategies} \label{sec:strategies}
 % describe why the GA is good for this
 % briefly describe Newton's method convergence in Lambert solver
+
+
 
 \section{Optimized Design}
 % performance comparison with baseline in a table
