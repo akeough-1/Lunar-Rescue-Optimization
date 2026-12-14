@@ -161,30 +161,29 @@ class System:
                              max_iter=max_iter)
 
         # burn towards predicted target position
-        dV1 = sol.v1 - self.vehicles[vehicle1].orbit.state_history[-1,3:]
-        self.vehicles[vehicle1].burn(dV1)
+        self.dV1 = sol.v1 - self.vehicles[vehicle1].orbit.state_history[-1,3:]
+        self.vehicles[vehicle1].burn(self.dV1)
         self.pass_time(dt)
+        print(self.dV1)
 
         # burn to match target velocity
-        dV2 = self.vehicles[vehicle2].orbit.state_history[-1,3:] - self.vehicles[vehicle1].orbit.state_history[-1,3:]
-        self.vehicles[vehicle1].burn(dV2)
+        self.dV2 = self.vehicles[vehicle2].orbit.state_history[-1,3:] - self.vehicles[vehicle1].orbit.state_history[-1,3:]
+        self.vehicles[vehicle1].burn(self.dV2)
 
         # return the total dV used
-        self.dV = cart_vector_norm(dV1) + cart_vector_norm(dV2)
+        self.dV = cart_vector_norm(self.dV1) + cart_vector_norm(self.dV2)
 
         # compare orbit to legal parameters
-        bnds = self.vehicles[vehicle1].orbit.orbit_min_max()
-        orbit_min = bnds.min - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.min
-        orbit_max = bnds.max - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.max
+        self.orbit_min = self.vehicles[vehicle1].orbit.orbit_min()
 
         # return final separation (ideally would be 0)
-        return (dV1, dV2, orbit_min, orbit_max)
+        return self.calculate_separation(vehicle1, vehicle2)
 
     def reset(self):
         self.time = np.zeros(1)
         for vehicle in self.vehicles.values():
             vehicle.reset()
-
+            
     def plot_system(self, 
                     traceback_time : float = 1e6, 
                     fig_num : int = 0, 

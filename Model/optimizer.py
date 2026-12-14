@@ -7,6 +7,7 @@ from pymoo.termination.default import DefaultSingleObjectiveTermination
 from orbit_handler import Orbit, Grav_Body, Kepl_Params, MOON_PARAMETERS
 from vehicle_handler import Vehicle
 from system import System
+from helper_functions import verify_cart_vector
 
 TARGET_ORBIT = Kepl_Params(1e7, 0.8, 35, 13, 87, 69)
 INTERCEPTOR_ORBIT = Kepl_Params(2e7,0,0,0,0,0)
