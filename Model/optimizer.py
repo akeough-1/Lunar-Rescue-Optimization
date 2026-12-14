@@ -8,8 +8,8 @@ from orbit_handler import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_
 from vehicle_handler import Vehicle
 from system import System
 
-TARGET_ORBIT = Kepl_Params(8e7, 0.8, 35, 13, 87, 69)
-INTERCEPTOR_ORBIT = Kepl_Params(5e7,0,0,0,0,0)
+TARGET_ORBIT = Kepl_Params(1e7, 0.8, 35, 13, 87, 69)
+INTERCEPTOR_ORBIT = Kepl_Params(2e7,0,0,0,0,0)
 
 LAMBERT_TOL = 1e-8
 LAMBERT_MAX_ITER = 5000
@@ -41,30 +41,27 @@ class Lambert_Opt(om.ExplicitComponent):
 
         try:
             self.system.reset()
-            system.pass_time(wait_time)
             dV1, dV2, min, max = system.lambert_solver("interceptor", "target", wait_time, tof, tol=LAMBERT_TOL, max_iter=LAMBERT_MAX_ITER)
 
             outputs["dV"] = system.dV
             outputs["orbit_min"] = min
             outputs["orbit_max"] = max
+            outputs["dV1"] = dV1
+            outputs["dV2"] = dV2
 
         except ValueError:
             outputs["dV"] = 1e6
             outputs["orbit_min"] = -1e6 
             outputs["orbit_max"] = 1e6 
 
-        outputs["dV1"] = dV1
-        outputs["dV2"] = dV2
-
 # Baseline
 print("Baseline: ")
 base_wait = 1e3
 base_tof = 1e4
-system = System(Grav_Body("Earth", EARTH_PARAMETERS))
-system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
+system = System(Grav_Body("Moon", MOON_PARAMETERS))
 
-target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
-interceptor = Vehicle(10000, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(2e7,0,0,0,0,0)))
+target = Vehicle(0, Orbit(system, system.central_body, TARGET_ORBIT))
+interceptor = Vehicle(10000, Orbit(system, system.central_body, INTERCEPTOR_ORBIT))
 
 system.add_vehicle(target, "target")
 system.add_vehicle(interceptor, "interceptor")
@@ -74,6 +71,7 @@ system.plot_system(traceback_time=1e4, fig_num=0)
 print(f"initial dV = {system.dV} m/s")
 print(f"wait time = {base_wait} s, transfer time = {base_tof} s")
 
+# Optimization
 prob = om.Problem()
 prob.model.add_subsystem("lambert_opt", Lambert_Opt(system=system), promotes=["*"])
 
@@ -87,7 +85,7 @@ prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
 )
 
 prob.model.add_design_var("wait_time", lower=0.0, upper=1e5, ref=1e4)
-prob.model.add_design_var("tof", lower=100, upper=1e5, ref=1e4)
+prob.model.add_design_var("tof", lower=1e3, upper=1e5, ref=1e4)
 
 prob.model.add_objective("dV", ref=1e3)
 prob.model.add_constraint("orbit_min", lower=0.0, ref=1e6)
