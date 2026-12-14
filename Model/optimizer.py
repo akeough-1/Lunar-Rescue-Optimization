@@ -63,7 +63,7 @@ class Rendezvous_Opt(om.ExplicitComponent):
         dV_out = cart_vector_norm(dV1) + cart_vector_norm(dV2)
         outputs["dV"] = dV_out
 
-        print(f"wait={wait_time}, tof={tof}, dV_x={dV1[0]}, dV_y={dV1[1]}, dV_z={dV1[2]}, dV={dV_out}, separation={sep_out}", file=res)
+        print(f"wait={wait_time}, tof={tof}, dV_x={dV1[0]}, dV_y={dV1[1]}, dV_z={dV1[2]}, dV={dV_out}, separation={sep_out}", file=self.options["res_file"])
 
 # Baseline
 print("Baseline: ")
@@ -73,8 +73,9 @@ base_tof = 5e5
 system = System(Grav_Body("Earth", EARTH_PARAMETERS))
 system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
-target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
-interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
+target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"], TARGET_ORBIT))
+interceptor = Vehicle(10000, Orbit(system, system.central_body, INTERCEPTOR_ORBIT))
+int_period = 2*np.pi*np.sqrt((interceptor.orbit.kepl_params.a)**3/system.central_body.mu)
 
 system.add_vehicle(target, "target")
 system.add_vehicle(interceptor, "interceptor")
@@ -99,7 +100,7 @@ with open(filename, "w", encoding="utf-8") as res:
     prob.driver.options['optimizer'] = 'GA'
     prob.driver.alg_settings['pop_size'] = 100
     prob.driver.alg_settings['sampling'] = LHS()
-    prob.driver.alg_settings['mutation'] = PM(prob=1.0, prob_var=0.4, eta=15)
+    prob.driver.alg_settings['mutation'] = PM(prob=1.0, prob_var=0.4, eta=20)
 
     prob.driver.run_settings['seed'] = 10
     prob.driver.run_settings['verbose'] = True
@@ -107,14 +108,14 @@ with open(filename, "w", encoding="utf-8") as res:
         xtol=1e-8, ftol=0.0, cvtol=0.0, period=40, n_max_gen=500
     )
 
-    prob.model.add_design_var("wait_time", lower=0.0, upper=2e4, ref=1e3)
+    prob.model.add_design_var("wait_time", lower=0.0, upper=int_period, ref=1e5)
     prob.model.add_design_var("tof", lower=5e5, upper=6e5, ref=1e5)
     prob.model.add_design_var("dV_x", lower=-2e3, upper=4.5e3, ref=1e3)
     prob.model.add_design_var("dV_y", lower=-2e3, upper=4.5e3, ref=1e3)
     prob.model.add_design_var("dV_z", lower=-1e3, upper=1e3, ref=1e3)
 
-    prob.model.add_objective("dV", ref=1e5)
-    prob.model.add_constraint("separation", upper=1e3, ref=1e4)
+    prob.model.add_objective("dV", ref=1e3)
+    prob.model.add_constraint("separation", upper=1e3, ref=1e3)
 
     prob.setup()
     prob.set_val("wait_time", base_wait)
