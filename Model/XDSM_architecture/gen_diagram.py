@@ -15,7 +15,7 @@ x.connect("Propogator", "Lambert", "r_1, r_2")
 x.add_output("Propogator", "alt_{min}", side="right")
 x.add_output("Lambert", "dV", side="right")
 
-target_dir : str = os.path.dirname(os.path.abspath(__file__)) + "/XDSM_architecture/"
+target_dir : str = os.path.dirname(os.path.abspath(__file__))
 
 if not os.path.exists(target_dir):
     os.mkdir(target_dir)
