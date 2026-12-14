@@ -1,6 +1,19 @@
 \documentclass{article}
 \usepackage{graphicx}
 
+% XDSM diagram created with pyXDSM 2.3.2.
+\usepackage{geometry}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+
+% Optional packages such as sfmath set through python interface
+\usepackage{sfmath}
+
+% Define the set of TikZ packages to be included in the architecture diagram document
+\usetikzlibrary{arrows,chains,positioning,scopes,shapes.geometric,shapes.misc,shadows}
+
 \title{AERE 4630 Final Project Report}
 \author{Anderson Keough}
 \date{December 14, 2026}
@@ -12,14 +25,11 @@
 \newpage
 
 \section{Introduction}
-Orbital rendezvous is a complicated subject in the field of astrodynamics. 
+
 
 \subsection{Background}
 % Discuss why I am doing this project
 
-The inspiration for this project comes from the game Kerbal Space Program, which features a number of contracts that the player can take on and solve using spacecraft that they design. 
-
-I think the move here is to claim that mine is generalized using openMDAO :)
 
 \subsection{Literature Review}
 % Describe what I got from similar studies and mention ones I didn't get anything from too
@@ -36,6 +46,13 @@ I think the move here is to claim that mine is generalized using openMDAO :)
 \subsection{Baseline Design}
 
 \subsection{Optimization Parameters}
+
+\begin{figure}[htbp]
+    \centering
+    \input{XDSM_architecture/arch.tikz}
+    \caption{XDSM diagram of the optimizer.}
+    \label{fig:xdsm}
+\end{figure}
 
 \subsection{Optimization Strategies}
 
