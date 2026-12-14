@@ -2,6 +2,7 @@ import numpy as np
 import openmdao.api as om
 from matplotlib import pyplot as plt
 from pymoo.operators.sampling.lhs import LHS
+from pymoo.operators.mutation.pm import PM
 from pymoo.termination.default import DefaultSingleObjectiveTermination
 
 from orbit_handler import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
@@ -60,7 +61,7 @@ base_wait = 1e3
 base_tof = 1e4
 system = System(Grav_Body("Moon", MOON_PARAMETERS))
 
-target = Vehicle(0, Orbit(system, system.central_body, TARGET_ORBIT))
+target = Vehicle(0, Orbit(system, system.central_body))
 interceptor = Vehicle(10000, Orbit(system, system.central_body, INTERCEPTOR_ORBIT))
 
 system.add_vehicle(target, "target")
@@ -77,19 +78,17 @@ prob.model.add_subsystem("lambert_opt", Lambert_Opt(system=system), promotes=["*
 
 prob.driver = om.pymooDriver()
 prob.driver.options['optimizer'] = 'GA'
-prob.driver.alg_settings['pop_size'] = 50
+prob.driver.alg_settings['pop_size'] = 100
 prob.driver.alg_settings['sampling'] = LHS()
 
-prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(
-    xtol=1e-5, ftol=1e-4, cvtol=1e-6, period=5, n_max_gen=50
-)
+prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(xtol=1e-6, ftol=1e-6, cvtol=1e-6, period=20, n_max_gen=100)
 
 prob.model.add_design_var("wait_time", lower=0.0, upper=1e5, ref=1e4)
 prob.model.add_design_var("tof", lower=1e3, upper=1e5, ref=1e4)
 
 prob.model.add_objective("dV", ref=1e3)
-prob.model.add_constraint("orbit_min", lower=0.0, ref=1e6)
-prob.model.add_constraint("orbit_max", upper=0.0, ref=1e6)
+prob.model.add_constraint("orbit_min", lower=0.0, ref=1e5)
+prob.model.add_constraint("orbit_max", upper=0.0, ref=1e5)
 
 prob.setup()
 prob.set_val("wait_time", base_wait)

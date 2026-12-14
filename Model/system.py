@@ -174,11 +174,11 @@ class System:
 
         # compare orbit to legal parameters
         bnds = self.vehicles[vehicle1].orbit.orbit_min_max()
-        self.orbit_min = bnds.min - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.min
-        self.orbit_max = bnds.max - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.max
+        orbit_min = bnds.min - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.min
+        orbit_max = bnds.max - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.max
 
         # return final separation (ideally would be 0)
-        return (dV1, self.calculate_separation(vehicle1, vehicle2))
+        return (dV1, dV2, orbit_min, orbit_max)
 
     def reset(self):
         self.time = np.zeros(1)
@@ -254,14 +254,12 @@ if __name__ == "__main__":
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
     target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
-    interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
+    interceptor = Vehicle(10000, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(2e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
-    system.plot_system(traceback_time=1e6, fig_num=0)
+    #print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
+    system.pass_time(1e5)
+    system.plot_system(traceback_time=1e4, fig_num=0)
 
-    system.reset()
-    system.pass_time(1e7)
-    system.plot_system(fig_num=1)
     plt.show()
