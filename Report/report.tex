@@ -41,6 +41,24 @@ Both target and interceptor are in orbit of the Moon, interceptor can wait until
 \subsection{Literature Review}
 % Describe what I got from similar studies and mention ones I didn't get anything from too
 
+Lambert's Problem is a well documented process that has been approached numerous ways.\begin{enumerate}
+    \item \cite{vinh1990optimal} considers analytical formulas and iteration to solve a planar interception with an upper bound time constraint.
+    \item \cite{Curtis_2021} uses Newton's method to converge the orbital parameters.
+    \item \cite{singh2024lambert} applies the maneuver time as an optimization of the impulse cost over time from a fixed starting point for an interception maneuver.
+\end{enumerate}
+
+A number of studies used a genetic algorithm to find the optimal rendezvous.
+\begin{enumerate}
+    \item \cite{kim2002optimal} evaluates a genetic algorithm over coplanar Hohmann, bielliptic, and Lambert transfers. Suggests a fitness function, strategies, and workflow.
+    \item \cite{jiang2016adaptive} provides a workflow for a given starting point using a Lambert transfer and analytically determines transfer time bounds.
+\end{enumerate}
+
+A pair of Python tools combine to run genetic algorithms.
+\begin{enumerate}
+    \item \cite{openmdao_2019} provides a framework to employ a wide range of optimization strategies.
+    \item \cite{pymoo} provides a specific gradient-free workflow for algorithms like the genetic algorithm.
+\end{enumerate}
+
 \section{Technical Approach}
 % Methods and tools (30%)
 % table of optimization formulation
@@ -72,5 +90,14 @@ The baseline design is randomly generated each program initialization, but uses 
 
 \section{Conclusion}
 % What is the significance of this project, how can it be built upon?
+
+\subsection{Future Work}
+\begin{enumerate}
+    \item calculate appropriate bounds for tof using formulas from \cite{jiang2016adaptive}
+\end{enumerate}
+
+\newpage
+\bibliographystyle{plain}
+\bibliography{references}
 
 \end{document}
