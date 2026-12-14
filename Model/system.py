@@ -89,7 +89,7 @@ class System:
         dist = coords1 - coords2
         return cart_vector_norm(dist)
 
-    def pass_time(self, time_dif:float, rtol:float = 1e-5, atol:float = 1e-7, predict_vehicle:str|None=None) -> np.ndarray|None:
+    def pass_time(self, time_dif:float, rtol:float = 1e-6, atol:float = 1e-7, predict_vehicle:str|None=None) -> np.ndarray|None:
         """Updates the coordinate position of all vehicles in system"""
 
         if time_dif < 0.0:
@@ -161,36 +161,29 @@ class System:
                              max_iter=max_iter)
 
         # burn towards predicted target position
-        dV1 = sol.v1 - self.vehicles[vehicle1].orbit.state_history[-1,3:]
-        self.vehicles[vehicle1].burn(dV1)
+        self.dV1 = sol.v1 - self.vehicles[vehicle1].orbit.state_history[-1,3:]
+        self.vehicles[vehicle1].burn(self.dV1)
         self.pass_time(dt)
+        print(self.dV1)
 
         # burn to match target velocity
-        dV2 = self.vehicles[vehicle2].orbit.state_history[-1,3:] - self.vehicles[vehicle1].orbit.state_history[-1,3:]
-        self.vehicles[vehicle1].burn(dV2)
+        self.dV2 = self.vehicles[vehicle2].orbit.state_history[-1,3:] - self.vehicles[vehicle1].orbit.state_history[-1,3:]
+        self.vehicles[vehicle1].burn(self.dV2)
 
         # return the total dV used
-        self.dV = cart_vector_norm(dV1) + cart_vector_norm(dV2)
+        self.dV = cart_vector_norm(self.dV1) + cart_vector_norm(self.dV2)
 
         # compare orbit to legal parameters
-        bnds = self.vehicles[vehicle1].orbit.orbit_min_max()
-        self.orbit_min = bnds.min - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.min
-        self.orbit_max = bnds.max - self.vehicles[vehicle1].orbit.central_body.altitude_bounds.max
+        self.orbit_min = self.vehicles[vehicle1].orbit.orbit_min()
 
         # return final separation (ideally would be 0)
-        return (dV1, self.calculate_separation(vehicle1, vehicle2))
+        return self.calculate_separation(vehicle1, vehicle2)
 
     def reset(self):
-        # Just a simple way of reseting the orbit unless grav body is central
+        self.time = np.zeros(1)
         for vehicle in self.vehicles.values():
             vehicle.reset()
-
-        for body in self.grav_bodies.values():
-            try:
-                body.reset()
-            except AttributeError:
-                pass
-
+            
     def plot_system(self, 
                     traceback_time : float = 1e6, 
                     fig_num : int = 0, 
@@ -250,7 +243,8 @@ class System:
 
         ax.set_aspect("equal")
         fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
-        plt.show()
+        plt.show(block=False)
+        plt.pause(0.1) 
 
 if __name__ == "__main__":
     from orbit_handler import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
@@ -259,9 +253,12 @@ if __name__ == "__main__":
     system.add_grav_body(Grav_Body("Moon", MOON_PARAMETERS, system, "Earth"))
 
     target = Vehicle(0, Orbit(system, system.grav_bodies["Moon"]))
-    interceptor = Vehicle(10000, Orbit(system, system.central_body, Kepl_Params(5e7,0,0,0,0,0)))
+    interceptor = Vehicle(10000, Orbit(system, system.grav_bodies["Moon"], Kepl_Params(2e7,0,0,0,0,0)))
 
     system.add_vehicle(target, "target")
     system.add_vehicle(interceptor, "interceptor")
-    print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
-    system.plot_system(traceback_time=1e6)
+    #print(system.lambert_solver("interceptor", "target", 2e7, 4e5))
+    system.pass_time(1e5)
+    system.plot_system(traceback_time=1e4, fig_num=0)
+
+    plt.show()

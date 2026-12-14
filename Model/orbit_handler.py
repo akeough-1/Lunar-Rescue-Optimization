@@ -56,19 +56,15 @@ class Orbit:
         self.state_history = np.zeros((1,6))
         self.state_history[-1, :] = self.initial_state
 
-    def orbit_min_max(self) -> Bounds:
+    def orbit_min(self) -> float:
         path = self.state_history[:,:3]
         min = cart_vector_norm(path[0,:])
-        max = min
         for row in path[1:,:]:
             row_norm = cart_vector_norm(row)
             if row_norm < min:
                 min = row_norm
 
-            if row_norm > max:
-                max = row_norm
-
-        return Bounds(min, max)
+        return min - self.central_body.altitude_bounds.min
 
     def _generate_random(self) -> Kepl_Params:
         # placeholder values to force loop entry
