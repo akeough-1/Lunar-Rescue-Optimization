@@ -89,7 +89,7 @@ class System:
         dist = coords1 - coords2
         return cart_vector_norm(dist)
 
-    def pass_time(self, time_dif:float, rtol:float = 1e-5, atol:float = 1e-7, predict_vehicle:str|None=None) -> np.ndarray|None:
+    def pass_time(self, time_dif:float, rtol:float = 1e-6, atol:float = 1e-7, predict_vehicle:str|None=None) -> np.ndarray|None:
         """Updates the coordinate position of all vehicles in system"""
 
         if time_dif < 0.0:

@@ -2,10 +2,9 @@ import numpy as np
 import openmdao.api as om
 from matplotlib import pyplot as plt
 from pymoo.operators.sampling.lhs import LHS
-from pymoo.operators.mutation.pm import PM
 from pymoo.termination.default import DefaultSingleObjectiveTermination
 
-from orbit_handler import Orbit, Grav_Body, Kepl_Params, EARTH_PARAMETERS, MOON_PARAMETERS
+from orbit_handler import Orbit, Grav_Body, Kepl_Params, MOON_PARAMETERS
 from vehicle_handler import Vehicle
 from system import System
 
@@ -57,8 +56,8 @@ class Lambert_Opt(om.ExplicitComponent):
 
 # Baseline
 print("Baseline: ")
-base_wait = 1e3
-base_tof = 1e4
+base_wait = 1e5
+base_tof = 5e4
 system = System(Grav_Body("Moon", MOON_PARAMETERS))
 
 target = Vehicle(0, Orbit(system, system.central_body))
@@ -66,8 +65,12 @@ interceptor = Vehicle(10000, Orbit(system, system.central_body, INTERCEPTOR_ORBI
 
 system.add_vehicle(target, "target")
 system.add_vehicle(interceptor, "interceptor")
-system.lambert_solver("interceptor", "target", base_wait, base_tof, tol=LAMBERT_TOL, max_iter=LAMBERT_MAX_ITER)
+system.pass_time(1e6)
 system.plot_system(traceback_time=1e4, fig_num=0)
+
+system.reset()
+system.lambert_solver("interceptor", "target", base_wait, base_tof, tol=LAMBERT_TOL, max_iter=LAMBERT_MAX_ITER)
+system.plot_system(traceback_time=1e4, fig_num=1)
 
 print(f"initial dV = {system.dV} m/s")
 print(f"wait time = {base_wait} s, transfer time = {base_tof} s")
@@ -81,10 +84,11 @@ prob.driver.options['optimizer'] = 'GA'
 prob.driver.alg_settings['pop_size'] = 100
 prob.driver.alg_settings['sampling'] = LHS()
 
-prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(xtol=1e-6, ftol=1e-6, cvtol=1e-6, period=20, n_max_gen=100)
+# prevent convergence from constraint invariance
+prob.driver.run_settings['termination'] = DefaultSingleObjectiveTermination(xtol=1e-6, ftol=1e-6, cvtol=0.0, period=10, n_max_gen=100)
 
-prob.model.add_design_var("wait_time", lower=0.0, upper=1e5, ref=1e4)
-prob.model.add_design_var("tof", lower=1e3, upper=1e5, ref=1e4)
+prob.model.add_design_var("wait_time", lower=0.0, upper=1e6, ref=1e5)
+prob.model.add_design_var("tof", lower=1e3, upper=2e5, ref=1e4)
 
 prob.model.add_objective("dV", ref=1e3)
 prob.model.add_constraint("orbit_min", lower=0.0, ref=1e5)
@@ -111,6 +115,6 @@ system.reset()
 system.pass_time(wait_time_opt)
 system.vehicles["interceptor"].burn(dV1_opt)
 system.pass_time(tof_opt)
-system.plot_system(1e4, fig_num=1)
+system.plot_system(1e4, fig_num=2)
 
 plt.show()
