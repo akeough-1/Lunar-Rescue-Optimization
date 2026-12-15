@@ -1,7 +1,7 @@
 import numpy as np
 from helper_functions import verify_cart_vector, cart_vector_norm
 
-# Everything in this file comes directly from the textbook algorithms, translated from MATLAB
+# This algorithm comes  from the textbook, translated from MATLAB
 class Lambert_Solver:
     @staticmethod
     def stumpS(z:float) -> float:
@@ -65,7 +65,6 @@ class Lambert_Solver:
 
         self.A = np.sin(theta12) * np.sqrt(self.R1 * self.R2 / denom)
 
-        # Advance z until y(z) >= 0 (needed when A < 0 for transfer angles > 180 deg)
         z = 0.0
         z_max = 4.0 * np.pi**2 - 1e-6
         while self.y(z) < 0.0:
@@ -73,13 +72,11 @@ class Lambert_Solver:
             if z >= z_max:
                 raise ValueError("Could not find valid z where y(z) >= 0.")
 
-        # Bracket F(z, dt) >= 0 below the single-revolution asymptote (4 * pi^2)
         while self.F(z, dt) < 0.0:
             z += 0.1
             if z >= z_max:
                 raise ValueError("TOF exceeds single-revolution Lambert limit.")
 
-        # Solve via damped Newton's method so z never enters y(z) < 0 or z >= 4*pi^2
         ratio = 1.0
         n = 0
         while (abs(ratio) > tol) and (n <= max_iter):

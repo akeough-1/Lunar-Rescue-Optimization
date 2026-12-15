@@ -24,7 +24,7 @@
 &
 \\
 %Row 1
-\node [Function] (Orbit) {$Orbit Propogator$};&
+\node [Function] (Orbit) {$Orbit Propagator$};&
 \node [DataInter] (Orbit-Lambert) {$r_1, r_2$};&
 \node [DataInter] (Orbit-Burn) {$r_1, r_2$};&
 &
@@ -32,13 +32,13 @@
 %Row 2
 &
 \node [Optimization] (Lambert) {$Lambert Solver$};&
-\node [DataInter] (Lambert-Burn) {$dV$};&
+\node [DataInter] (Lambert-Burn) {$dV_1, dV_2$};&
 &
 \node [DataIO] (right_output_Lambert) {$dV$};\\
 %Row 3
 &
 &
-\node [Function] (Burn) {$Burn Propogator$};&
+\node [Function] (Burn) {$Burn Propagator$};&
 &
 \node [DataIO] (right_output_Burn) {$alt_{min}$};\\
 %Row 4

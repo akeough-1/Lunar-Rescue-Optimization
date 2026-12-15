@@ -10,11 +10,15 @@
 \usepackage{tikz}
 \usepackage{sfmath}
 
-\usepackage{xurl}
-\usepackage{hyperref}
-
 % Define the set of TikZ packages to be included in the architecture diagram document
 \usetikzlibrary{arrows,chains,positioning,scopes,shapes.geometric,shapes.misc,shadows}
+
+% packages for hyperlinks
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\definecolor{weblinkblue}{HTML}{3071c7}
+\hypersetup{colorlinks=true,urlcolor=weblinkblue,linkcolor=black,citecolor=black}
 
 \title{AERE 4630 Final Project Report}
 \author{Anderson Keough}
@@ -24,96 +28,183 @@
 
 \maketitle
 
+\begin{figure}[H] \label{fig:titlefig}
+    \centering
+    \includegraphics[width=1\textwidth]{figures/titlefig.png}
+\end{figure}
+
 \newpage
 
 \section{Introduction}
 
-The code for this project can be found at \url{https://github.com/akeough-1/Lunar-Rescue-Optimization.git}. Installation instructions can be found in the \verb|README|.
+Orbital rendezvous is one of the most fascinating and complex subjects in the field of astrodynamics. In a previous class project, the author created a simulation that placed a stranded spacecraft in a random orbit of the Moon, and tasked a spacecraft in low-Earth orbit with retrieving it. The analytically conducted lunar insertion and capture maneuvers, and then performed a series of four additional maneuvers to align all angles of the two orbits before rendezvous. The additional maneuvers added time, complexity, and fuel cost to the mission that could be prevented by performing fewer, more efficient maneuvers.
 
-\subsection{Background}
-% Discuss why I am doing this project
+In this project, the rendezvous of a randomly generated target spacecraft is optimized for the lowest fuel cost. The code for this project can be found at \url{https://github.com/akeough-1/Lunar-Rescue-Optimization.git}. Operation instructions can be found in the \verb|README| file.
 
 \subsection{Definitions}
-\begin{enumerate}
-    \item intercept burn/maneuver
-    \item rendezvous burn/maneuver
-    \item Lambert's problem
-    \item impulse/dV
-    \item state vector [x,y,z,vx,vy,vz]
-    \item interceptor vs target
-\end{enumerate}
 
-\subsection{Original Scope} \label{sec:full scope}
+The following are a list terms and their meanings in the context of this paper.
 
-\subsection{Reduced Scope} \label{sec:limited scope}
-
-Both target and interceptor are in orbit of the Moon, interceptor can wait until both orbits are in the right spot and then intercept burn and rendezvous burn.
+\begin{itemize}
+    \item impulse/dV - instantaneous change in velocity
+    \item burn - activating the engine to produce an impulse
+    \item state vector - concatenation of object's position and velocity vectors
+    \item target - spacecraft drifting in a random Lunar orbit
+    \item interceptor - spacecraft tasked with navigating to the target
+    \item intercept burn/maneuver - first burn executed by interceptor to enter transfer orbit
+    \item rendezvous burn/maneuver - second burn executed by interceptor to match with the target
+    \item Lambert's problem - method of calculating impulse required to reach a certain point in a certain time
+    \item LEO - low-Earth orbit, altitude less than 1000 km \cite{Curtis_2021}
+\end{itemize}
 
 \subsection{Literature Review}
-% Describe what I got from similar studies and mention ones I didn't get anything from too
 
-Lambert's Problem is a well documented process that has been approached numerous ways.\begin{enumerate}
-    \item \cite{vinh1990optimal} considers analytical formulas and iteration to solve a planar interception with an upper bound time constraint.
-    \item \cite{Curtis_2021} uses Newton's method to converge the orbital parameters.
-    \item \cite{singh2024lambert} applies the maneuver time as an optimization of the impulse cost over time from a fixed starting point for an interception maneuver.
-\end{enumerate}
+The subject of orbital interception and rendezvous is well studied. Specifically, utilizing Lambert's Problem has been used in a number of studies to find the optimal maneuver patterns. \cite{vinh1990optimal} considers analytical formulas and iteration to solve a planar interception with an upper bound time constraint, while \cite{Curtis_2021} uses Newton's method to converge the orbital parameters. \cite{singh2024lambert} applies the maneuver time as an optimization of the impulse cost over time from a fixed starting point for an interception maneuver.
 
-A number of studies used a genetic algorithm to find the optimal rendezvous.
-\begin{enumerate}
-    \item \cite{kim2002optimal} evaluates a genetic algorithm over coplanar Hohmann, bielliptic, and Lambert transfers. Suggests a fitness function, strategies, and workflow.
-    \item \cite{jiang2016adaptive} provides a workflow for a given starting point using a Lambert transfer and analytically determines transfer time bounds.
-\end{enumerate}
+A number of studies used a genetic algorithm to find the optimal rendezvous maneuver. \cite{kim2002optimal} evaluates a genetic algorithm over coplanar Hohmann, bielliptic, and Lambert transfers. They also suggest a fitness function, strategies, and workflow. \cite{jiang2016adaptive} provides a workflow for a given starting point using a Lambert transfer and analytically determines transfer time bounds.
 
-A pair of Python tools combine to run genetic algorithms.
-\begin{enumerate}
-    \item \cite{openmdao_2019} provides a framework to employ a wide range of optimization strategies.
-    \item \cite{pymoo} provides a specific gradient-free workflow for algorithms like the genetic algorithm.
-\end{enumerate}
+Finally, a pair of Python tools combine to run genetic algorithms. \cite{openmdao_2019} provides a framework to employ a wide range of optimization strategies and \cite{pymoo} provides a specific gradient-free workflow for algorithms like the genetic algorithm.
+
+\subsection{Scope} \label{sec:scope}
+
+Originally, the goal of the optimizer was to set up a two-burn rendezvous mission all the way from LEO to the target in Lunar orbit. The system model is robust enough to model spacecraft under the gravitational pull of moving gravitatonal bodies in real time, but the optimization for this became too complex to complete in time. Because Lambert's problem cannot handle gravitational pull from multiple bodies, the baseline solution produced an actual separation of thousands of kilometers, which was too much for the optimizer to overcome in a reasonable amount of time. In order to produce an optimized artifact for this project, the scope was narrowed to the point where the interceptor has already performed lunar insertion and capture and needs to match the orbit of the target around the Moon.
+
+The attempt at the original scope of the project is preserved on the \verb|original_scope| branch in the \href{https://github.com/akeough-1/Lunar-Rescue-Optimization/tree/original_scope}{GitHub repository}.
+
+\subsection{Assumptions} \label{sec:assumptions}
+
+A number of assumptions were made to simplify the system model:
+
+\begin{itemize}
+    \item Large bodies such as planets or moons exert gravity on each other and on spacecraft, but spacecraft do not affect these bodies at all.
+    \item All planets and moons are considered spherical.
+    \item The target orbit cannot have an inclination greater than 90 degrees.
+    \item Any burn or thrust from the interceptor is treated as instantaneous.
+\end{itemize}
 
 \section{Technical Approach}
 % Methods and tools (30%)
 % table of optimization formulation
 % design structure matrix
 
+The overall optimization problem features three main components. The baseline design plots an orbit between the interceptor and the target after an arbitrary, fixed wait time and time of flight. Then, the optimizer minimizes the impulse cost of the total rendezvous maneuver by manipulating the two time variables. Finally, a final verification run applies the values presrcibed by the optimizer to confirm feasibility.
+
 \subsection{Baseline Design}
 
-The baseline design is randomly generated each program initialization, but uses constant values for the design variables. As such, the solution requires a high impulse. One issue with this approach is that the baseline solution may violate produce an infeasible design, where the rendezvous path travels through the central orbital body. This problem was a major influence on both the optimization parameters and techniques.
+The baseline design is randomly generated each program initialization, but uses the same values for the design variables every time. As such, the solution is inefficient and almost always requires a high impulse. One issue with this approach is that the baseline solution may violate produce an infeasible design, where the rendezvous path travels through the central orbital body. Typically, for a differential optimizer, it is important for all constraints to be met in the baseline case. This problem was a major influence on both the optimization parameters and techniques. 
 
 \subsection{Optimization Parameters}
 
-In the limited scope optimization problem described in \ref{sec:limited scope}, only two design variables are needed: the time to wait before performing the interception maneuver ($t_{wait}$) and the time between the intercept burn and rendezvous burn (time of flight, $tof$). The initial states of both the target and the interceptor are constant and do not change during the optimization. 
+In the limited scope optimization problem described in Section \ref{sec:scope}, only two design variables are needed: the time to wait before performing the interception maneuver ($t_{wait}$) and the time between the intercept burn and rendezvous burn (time of flight, $tof$). The initial states of both the target and the interceptor are constant and do not change during the optimization. 
 
-To begin the optimization, the inital states, along with the baseline $t_{wait}$ and $tof$ are passed into an orbit propogation function. This function plots the position of both crafts from $t_0$ to $t_{wait}$ and then predicts the state of the target after $tof$. From these states, the function outputs the location of the interceptor after $t_{wait}$, $r_1$, and the location of the target after $t_{wait}$ and $tof$, $r_2$. 
-
-The Lambert solving funciton takes the intercept and target locations, $r_1$ and $r_2$, and the time in between, $tof$ and computes the total impulse required to rendezvous. 
-
-\begin{figure}[H]
+\begin{figure}[H] \label{fig:xdsm}
     \centering
-    \includegraphics[width=0.8\textwidth]{XDSM_architecture/arch.pdf}
-    \caption{XDSM diagram of the optimizer.}
-    \label{fig:xdsm}
+    \includegraphics[width=0.7\textwidth]{XDSM_architecture/arch.pdf}
+    \caption{Design structure matrix of the scope-limited optimizer.}
 \end{figure}
+
+To begin the optimization, the inital states, along with the baseline $t_{wait}$ and $tof$ are passed into an orbit propogation function, as shown in Figure \ref{fig:xdsm}. This function plots the position of both crafts from $t_0$ to $t_{wait}$ and then predicts the state of the target after $tof$. From these states, the function outputs the location of the interceptor after $t_{wait}$, $r_1$, and the location of the target after $t_{wait}$ and $tof$, $r_2$. 
+
+The Lambert solving funciton takes the intercept and target locations, $r_1$ and $r_2$, and the time in between, $tof$ and computes the total impulse required to rendezvous, $dV$. To do so, it employs the Lambert's problem algorithm found in \cite{Curtis_2021}. An internal otimizer finds the best path through space and the impulses required to replicate it. 
+
+The next orbit propogation function takes applies the intercept burn, $dV_1$ at the current interceptor position, $r_1$ and the rendezvous burn, $dV_2$, at the target's location at arrival, $r_2$. By plotting the entire path, this orbit propagator calculates the minimum distance from the interceptor to it's gravitational body's surface or atmosphere. This distance is constrained to be positive during optimization so that the interceptor's path does not go through the body that it is orbiting.
+
+\begin{table}[H] \label{tab:parameter table}
+    \centering
+\begin{tabular}{ l|l }
+    Objectives & $dV$ \\ \hline
+    Design Variables & $t_{wait}$, $tof$ \\ \hline
+    Constraints & $alt_{min}$ \\
+\end{tabular}
+    \caption{Table of parameters of the scope-limited optimizer}
+\end{table}
+
+Another condition that must occur is the final separation between the interceptor and target. This is not set as a constraint in the overall problem because the Lambert function already satisfies it implicitly. If the Lambert's solver was not a part of the optimization process, like in the original scope \ref{sec:scope}, then this would need to be set as a constraint.
+
+In the orginial scope, there were additional design variables as well. The Lambert's solver only accounts for gravity from one object, so it cannot be depended on to plot a path close to another celestial body. Instead, two different options were experimented with: passing the inital intercept burn as three design variables $dV_x$, $dV_y$, and $dV_z$ or conducting a preliminary Lambert's execution and passing in a perturbed impulse array of the same shape. The theory behind the second is that while Lambert's problem does not account for other gravitational pulls, it might be able to generate a better guess. 
 
 \subsection{Optimization Strategies} \label{sec:strategies}
 % describe why the GA is good for this
 % briefly describe Newton's method convergence in Lambert solver
 
+Two optimization techniques were examined for this project: a finite-difference solver and a genetic algorithm. The finite-difference solver converged on a solution quickly, but easily got stuck in local minimums. Most of the time, it would be able to produce a result only slightly better than the baseline because it has no reason to search outside of the immediate vicinity. In order to find the global minimum, the optimizer needs to search wide swaths of wait times and flight times. One way to accomplish this would be to conduct a preliminary search of the design space and select the baseline case as the best result. However, it is difficult to determine an approriate amount and distribution of initial search points, and the search can occupy a large amount of computing time.
 
+As suggested in \cite{kim2002optimal}, a genetic optimization algorithm is effective at finding global minimums in orbital interception maneuvers. Instead of searching the entire design space before optimization, a genetic algorithm introduces random mutations that evaluate other design variable assignments that are far from the baseline. This way, the optimizer can find other minima that are better candidates than the point it is narrowing in on. 
 
-\section{Optimized Design}
+The \emph{pymoo} genetic algorithm can be passed directly into \emph{OpenMDAO} framework to implement components, objectives, design variables, and constraints \cite{pymoo},\cite{openmdao_2019}. While \emph{pymoo's} genetic algorithm has default values for all of its parameters, a few were important to modify for this system. Each generation is set to a population size of 100. The initial sampling of design variables is conducted using a Latin Hypercube to produce an even spread of the design space. Additionally, the optimization is not allowed to terminate by a constraint convergence. The objective is unlikely to align with the maximum constraint value because the most efficient path is rarely through the central orbital body. Therefore, the values of the constraint should hold no correlation to the completeness of the optimization.
+
+\section{Optimization Results}
 % performance comparison with baseline in a table
 % feasibility
 
-\subsection{Analysis}
-% Why optimized design is better - what characteristics changed
+Because the target orbit is randomly generated each time the program runs, an example run of the optimizer is shown below.
+
+\pagebreak
+
+\subsection{Example Design}
+
+The interceptor starts in an orbit that is slightly elliptical and inclined, as if it just completed a capture maneuver around the Moon. The target orbit is randomly assigned to a highly inclined, low altitude orbit. The light blue path shows the path of each vehicle, and the dark blue trace shows the most recent positions. The direction of the vehicle is opposite that of the dark blue trace.
+
+\begin{figure}[H] \label{fig:initial orbits}
+    \centering
+    \includegraphics[width=0.5\textwidth]{figures/Figure_0.png}
+    \caption{Initial orbits around the Moon.}
+\end{figure}
+
+In the baseline design, the interceptor waits for a constant amount of time, burns towards the predicted location of the target in a wider path, and then burns to rendezvous.
+
+\begin{figure}[H] \label{fig:example baseline}
+    \centering
+    \includegraphics[width=0.5\textwidth]{figures/Figure_1.png}
+    \caption{Baseline rendezvous maneuver.}
+\end{figure}
+
+\pagebreak
+
+In the optimized design, the interceptor waits for a longer time to align with the target's orbit and maneuvers to meet it at its highest altitude. In the first generation of the genetic algorithm, there are numerous designs that violate the altitude constraint, but the optimizer is able to reject those quickly and carry on with designs that comply with the constraint.
+
+\begin{figure}[H] \label{fig:example optimized}
+    \centering
+    \includegraphics[width=0.5\textwidth]{figures/Figure_2.png}
+    \caption{Optimized rendezvous maneuver.}
+\end{figure}
+
+\begin{table}[H] \label{tab:optimization results}
+    \centering
+\begin{tabular}{|c|c|c|} \hline
+    Var & Baseline & Optimized \\ \hline
+    $t_{wait}$ & 100000.0 s & 152459.3297 s \\ \hline
+    $tof$ & 50000.0 s & 57244.3913 s \\ \hline
+    $dV$ & 1703.0442 m/s & 939.7638 m/s \\ \hline
+\end{tabular}
+    \caption{Table of parameters of the scope-limited optimizer}
+\end{table}
+
+In total, the impulse required to complete the rendezvous improved by 44.81 percent. In this case, the changes made by the optimizer are intuitive - aligning the inclination and argument of periapsis once rather than twice is more efficient. Meeting the target at its highest point makes sense.
+
+To further evaluate the intuitiveness of the solver, the interceptor and target are placed into co-planar orbits with the same argument. Mathematically, a Hohmann transfer will be the most efficient transfer between the two. As seen in \cite{kim2002optimal}, the optimized two-burn design matches the expected.
+
+\begin{figure}[H] 
+    \centering
+    \begin{minipage}[b]{0.48\textwidth} \label{fig:coplanar orbits}
+        \centering
+        \includegraphics[width=\textwidth]{figures/Coplanar Orbits.png}
+        \caption{Coplanar orbits around the Moon with the same argument.}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[b]{0.48\textwidth} \label{fig:Hohmann transfer}
+        \centering
+        \includegraphics[width=\textwidth]{figures/Hohmann-like.png}
+        \caption{Hohmann transfer produced by the optimizer.}
+    \end{minipage}
+\end{figure}
 
 \section{Conclusion}
 % What is the significance of this project, how can it be built upon?
 
-\subsection{Future Work}
-\begin{enumerate}
-    \item calculate appropriate bounds for tof using formulas from \cite{jiang2016adaptive}
-\end{enumerate}
+While this iteration of the optimizer was unable to solve the entire rendezvous of a lunar target from LEO in two burns, it is able to optimize the rendezvous from the Moon capture. Therefore, the entire mission is conducted in four maneuvers, reducing the complexity and limiting failure points. 
+
+The system model the optimizer is built on can handle inter-body rendezvous mission, such as Earth orbit to a target in Lunar orbit or even between planetary orbits. Future work could be conducted to improve the optimization algorithm for a direct rendezvous that was not able to be solved by the current algorithm. Other improvements could include analytically calculating appropriate flight time ($tof$) bounds using the formulas from \cite{jiang2016adaptive} or implementing a more robust Lambert's solver to avoid edge failure cases - currently the random orbit generator is bounded to avoid them.
 
 \newpage
 \bibliographystyle{plain}
