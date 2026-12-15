@@ -15,7 +15,7 @@ The pymoo gradient-free optimization software requires an additional download of
 
 ```winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"```
 
-All other packages for this project can be installed by running `python -m pip install -r requirements.txt` from the base directory.
+All other packages for this project can be installed by running `python -m pip install -r requirements.txt` from the base directory. I recommend creating a virtual environment in this directory and install all packages there to avoid version conflicts.
 
 ## Running a simulation
 
